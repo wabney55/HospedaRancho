@@ -6,6 +6,7 @@ const prisma = new PrismaClient();
 async function main() {
   const initialPassword = process.env.SUPER_ADMIN_PASSWORD || "12345678";
   const hash = await bcrypt.hash(initialPassword, 12);
+  const resetExistingPassword = process.env.RESET_SUPER_ADMIN_PASSWORD === "true";
 
   await prisma.user.upsert({
     where: { username: "wabney_santos" },
@@ -15,6 +16,7 @@ async function main() {
       password: hash,
       role: Role.SUPER_ADMIN,
       isActive: true,
+      ...(resetExistingPassword ? { password: hash } : {}),
     },
     update: {
       role: Role.SUPER_ADMIN,
