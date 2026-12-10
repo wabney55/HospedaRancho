@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Calculator, FileText } from "lucide-react";
 import { Notice } from "@/components/ui";
 import { money } from "@/lib/format";
+import { paymentMethods } from "@/lib/payment-methods";
 
 type BookingInitial = {
   id?: string;
@@ -52,6 +53,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
   const [checkOutTime, setCheckOutTime] = useState(initial?.checkOutTime || "11:00");
   const [totalValue, setTotalValue] = useState(String(initial?.totalValue ?? ""));
   const [paymentType, setPaymentType] = useState<"SIGNAL_50_50" | "FULL_100">(initial?.paymentType || "SIGNAL_50_50");
+  const [initialPaymentMethod, setInitialPaymentMethod] = useState("PIX");
   const [signalPaymentDate, setSignalPaymentDate] = useState(initial?.signalPaymentDate?.slice(0, 10) || "");
   const [remainingPaymentDate, setRemainingPaymentDate] = useState(initial?.remainingPaymentDate?.slice(0, 10) || "");
   const [fullPaymentDate, setFullPaymentDate] = useState(initial?.fullPaymentDate?.slice(0, 10) || "");
@@ -87,7 +89,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
     const payload = {
       clientName, clientPhone, clientRG, clientCPF, clientAddress, clientCity, clientState,
       clientNeighborhood, clientNumber, startDate, totalDays: days, checkInTime, checkOutTime,
-      totalValue: total, paymentType, signalPaymentDate, remainingPaymentDate, fullPaymentDate, cancellationDeadline,
+      totalValue: total, paymentType, initialPaymentMethod, signalPaymentDate, remainingPaymentDate, fullPaymentDate, cancellationDeadline,
     };
     const response = await fetch(initial?.id ? "/api/bookings/" + initial.id : "/api/bookings", {
       method: initial?.id ? "PATCH" : "POST",
@@ -160,7 +162,10 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
           {paymentType === "SIGNAL_50_50" ? <>
             <label className="form-field"><span className="field-label">Data prevista do sinal *</span><input className="field" type="date" required value={signalPaymentDate} onChange={(e) => setSignalPaymentDate(e.target.value)} /></label>
             <label className="form-field"><span className="field-label">Data prevista do restante *</span><input className="field" type="date" required value={remainingPaymentDate} onChange={(e) => setRemainingPaymentDate(e.target.value)} /></label>
-          </> : <label className="form-field"><span className="field-label">Data do pagamento integral *</span><input className="field" type="date" required value={fullPaymentDate} onChange={(e) => setFullPaymentDate(e.target.value)} /></label>}
+          </> : <>
+            <label className="form-field"><span className="field-label">Data do pagamento integral *</span><input className="field" type="date" required value={fullPaymentDate} onChange={(e) => setFullPaymentDate(e.target.value)} /></label>
+            {!initial?.id ? <label className="form-field"><span className="field-label">Meio de recebimento *</span><select className="select-field" value={initialPaymentMethod} onChange={(e) => setInitialPaymentMethod(e.target.value)}>{paymentMethods.map((method) => <option key={method.value} value={method.value}>{method.label}</option>)}</select></label> : null}
+          </>}
         </div>
         <div className="calculated-row">
           <div className="calculated-box"><span><Calculator size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />Valor por diária</span><strong>{money(total / days)}</strong></div>

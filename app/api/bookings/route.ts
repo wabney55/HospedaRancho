@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BookingStatus, PaymentStatus, PaymentType } from "@prisma/client";
+import { BookingStatus, PaymentMethod, PaymentStatus, PaymentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
@@ -47,11 +47,15 @@ export async function GET(request: NextRequest) {
       };
       if (user.role === "USER") return base;
       const payments = booking.payments;
+      const totalPaid = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+      const refundAmount = Number(booking.refundAmount);
       return {
         ...base,
         totalValue: Number(booking.totalValue),
-        totalPaid: payments.reduce((sum, payment) => sum + Number(payment.amount), 0),
-        balance: Math.max(0, Number(booking.totalValue) - payments.reduce((sum, payment) => sum + Number(payment.amount), 0)),
+        totalPaid,
+        refundAmount,
+        cashRetained: Math.max(0, totalPaid - refundAmount),
+        balance: booking.status === "CANCELADO" ? 0 : Math.max(0, Number(booking.totalValue) - totalPaid),
       };
     });
     return NextResponse.json({ bookings });
@@ -108,6 +112,7 @@ export async function POST(request: NextRequest) {
                 create: {
                   amount: input.totalValue,
                   paidAt: parseDay(input.fullPaymentDate || input.startDate),
+                  method: input.initialPaymentMethod as PaymentMethod,
                   createdById: actor.id,
                 },
               },

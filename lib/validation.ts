@@ -6,6 +6,7 @@ const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data váli
   const date = new Date(value + "T00:00:00.000Z");
   return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
 }, "Informe uma data válida.");
+const paymentMethodSchema = z.enum(["PIX", "DINHEIRO", "CARTAO_CREDITO", "CARTAO_DEBITO", "TRANSFERENCIA", "OUTRO"]);
 
 export const bookingSchema = z.object({
   clientName: z.string().trim().min(2).max(120),
@@ -23,6 +24,7 @@ export const bookingSchema = z.object({
   checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default("11:00"),
   totalValue: money.positive(),
   paymentType: z.enum(["SIGNAL_50_50", "FULL_100"]),
+  initialPaymentMethod: paymentMethodSchema.default("PIX"),
   signalPaymentDate: dateText.optional().or(z.literal("")),
   remainingPaymentDate: dateText.optional().or(z.literal("")),
   fullPaymentDate: dateText.optional().or(z.literal("")),
@@ -39,7 +41,13 @@ export const publicRequestSchema = z.object({
 export const paymentSchema = z.object({
   amount: z.coerce.number().finite().positive().max(10000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001),
   paidAt: dateText,
+  method: paymentMethodSchema.default("PIX"),
   note: optionalText,
+});
+
+export const cancellationSchema = z.object({
+  refundAmount: money,
+  refundedAt: dateText.optional().or(z.literal("")),
 });
 
 export const userCreateSchema = z.object({

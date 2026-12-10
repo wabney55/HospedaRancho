@@ -1,4 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
+import { PaymentMethod } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
@@ -27,6 +28,7 @@ export async function POST(request: NextRequest, context: Context) {
           bookingId: id,
           amount: parsed.data.amount,
           paidAt,
+          method: parsed.data.method as PaymentMethod,
           note: parsed.data.note || null,
           createdById: user.id,
         },

@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { CalendarDays, CircleDollarSign, Clock3, ClipboardList, Plus, ShieldCheck } from "lucide-react";
+import { CalendarDays, CircleDollarSign, Clock3, ClipboardList, Plus, ReceiptText, ShieldCheck, Wallet } from "lucide-react";
 import { EmptyState, LoadingBlock, PageHeading, StatusPill } from "@/components/ui";
 import { money, shortDate } from "@/lib/format";
 import { currentMonth } from "@/lib/dates";
@@ -14,6 +14,8 @@ type DashboardData = {
   unpaid: Array<{ id: string; clientName: string; startDate: string; paymentStatus: string }>;
   financial?: {
     totalReceived: number;
+    totalRefunded: number;
+    cashBalance: number;
     totalToReceive: number;
     debtors: Array<{ id: string; clientName: string; startDate: string; totalValue: number; totalPaid: number; balance: number; paymentStatus: string }>;
   };
@@ -44,6 +46,8 @@ export function Dashboard({ role }: { role: string }) {
           <div className="card metric-card"><div className="metric-top"><span className="metric-label">Solicitações pendentes</span><span className="metric-icon"><ShieldCheck size={16} /></span></div><div className="metric-value">{data.pendingCount}</div><div className="metric-caption"><Link href="/aprovacoes">Revisar solicitações →</Link></div></div>
           {isAdmin && data.financial ? <>
             <div className="card metric-card"><div className="metric-top"><span className="metric-label">Recebido no mês</span><span className="metric-icon"><CircleDollarSign size={16} /></span></div><div className="metric-value metric-currency">{money(data.financial.totalReceived)}</div><div className="metric-caption">Pagamentos registrados no período selecionado</div></div>
+            <div className="card metric-card"><div className="metric-top"><span className="metric-label">Devolvido no mês</span><span className="metric-icon"><ReceiptText size={16} /></span></div><div className="metric-value metric-currency">{money(data.financial.totalRefunded)}</div><div className="metric-caption">Devoluções feitas no período selecionado</div></div>
+            <div className="card metric-card"><div className="metric-top"><span className="metric-label">Em caixa</span><span className="metric-icon"><Wallet size={16} /></span></div><div className="metric-value metric-currency">{money(data.financial.cashBalance)}</div><div className="metric-caption">Recebimentos menos devoluções, no total</div></div>
             <div className="card metric-card"><div className="metric-top"><span className="metric-label">Saldo a receber</span><span className="metric-icon"><Clock3 size={16} /></span></div><div className="metric-value metric-currency">{money(data.financial.totalToReceive)}</div><div className="metric-caption">Reservas confirmadas em aberto</div></div>
           </> : null}
         </div>

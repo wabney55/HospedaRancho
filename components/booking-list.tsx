@@ -9,6 +9,7 @@ import { money, shortDate } from "@/lib/format";
 type BookingRow = {
   id: string; clientName: string; clientPhone: string; startDate: string; endDate: string;
   totalDays: number; status: string; paymentStatus: string; totalValue?: number; totalPaid?: number; balance?: number;
+  refundAmount?: number; cashRetained?: number;
 };
 
 export function BookingList({ role }: { role: string }) {
@@ -58,7 +59,7 @@ export function BookingList({ role }: { role: string }) {
                 <div className="booking-sub">{shortDate(booking.startDate)} – {shortDate(booking.endDate)} · {booking.totalDays} {booking.totalDays === 1 ? "diária" : "diárias"} · {booking.clientPhone}</div>
                 <div className="booking-statuses"><StatusPill status={booking.status} /><StatusPill status={booking.paymentStatus} /></div>
               </div>
-              {isAdmin ? <div className="booking-finance"><strong>{money(booking.totalValue || 0)}</strong><span>{money(booking.balance || 0)} em aberto</span></div> : null}
+              {isAdmin ? <div className="booking-finance"><strong>{booking.status === "CANCELADO" ? money(booking.cashRetained || 0) : money(booking.totalValue || 0)}</strong><span>{booking.status === "CANCELADO" ? money(booking.refundAmount || 0) + " devolvido" : money(booking.balance || 0) + " em aberto"}</span></div> : null}
               <div className="booking-actions"><Link aria-label={"Ver " + booking.clientName} className="button button-secondary button-small" href={"/agendamentos/" + booking.id}><ArrowUpRight size={14} /> Ver</Link></div>
             </article>
           ))}

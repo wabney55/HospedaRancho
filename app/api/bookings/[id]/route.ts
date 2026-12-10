@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BookingStatus, PaymentStatus, PaymentType } from "@prisma/client";
+import { PaymentStatus, PaymentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { requireUser } from "@/lib/permissions";
+import { requireManager, requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
 import { addDays, parseDay, paymentStatus as calculatePaymentStatus } from "@/lib/dates";
 import { getAvailabilityIssue } from "@/lib/availability";
@@ -24,8 +24,10 @@ export async function GET(_request: NextRequest, context: Context) {
         totalValue: Number(booking.totalValue),
         dailyValue: Number(booking.dailyValue),
         signalValue: Number(booking.signalValue),
+        refundAmount: Number(booking.refundAmount),
+        cashRetained: Math.max(0, totalPaid - Number(booking.refundAmount)),
         totalPaid,
-        balance: Math.max(0, Number(booking.totalValue) - totalPaid),
+        balance: booking.status === "CANCELADO" ? 0 : Math.max(0, Number(booking.totalValue) - totalPaid),
         payments: booking.payments.map((payment) => ({ ...payment, amount: Number(payment.amount) })),
       },
     });
@@ -96,11 +98,9 @@ export async function PATCH(request: NextRequest, context: Context) {
 
 export async function DELETE(_request: NextRequest, context: Context) {
   try {
-    await requireUser();
+    await requireManager();
     const { id } = await context.params;
-    const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
-    if (booking.status === "CANCELADO") return badRequest("Este agendamento já está cancelado.", 409);
-    await prisma.booking.update({ where: { id }, data: { status: BookingStatus.CANCELADO } });
+    await prisma.booking.delete({ where: { id } });
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiError(error);
