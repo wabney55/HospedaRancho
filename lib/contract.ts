@@ -27,7 +27,7 @@ export function contractLines(booking: Booking, landlord: LandlordConfiguration,
   const start = dateLabel(booking.startDate) + " às " + booking.checkInTime;
   const end = dateLabel(booking.endDate) + " às " + booking.checkOutTime;
   const locatarioAddress = addressOf(booking) || "__________________________________________________";
-  const signalPercentage = booking.totalValue > 0 ? (Number(booking.signalValue) / Number(booking.totalValue)) * 100 : 0;
+  const signalPercentage = Number(booking.totalValue) > 0 ? (Number(booking.signalValue) / Number(booking.totalValue)) * 100 : 0;
   const remainingValue = Math.max(0, Number(booking.totalValue) - Number(booking.signalValue));
   const paymentClause =
     booking.paymentType === "FULL_100"
@@ -198,3 +198,4 @@ export async function createContractPdf(booking: Booking, landlord: LandlordConf
   doc.end();
   return result;
 }
+
