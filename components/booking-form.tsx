@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Calculator, FileText } from "lucide-react";
 import { Notice } from "@/components/ui";
-import { money } from "@/lib/format";
+import { money, percentage } from "@/lib/format";
 import { paymentMethods } from "@/lib/payment-methods";
 
 type BookingInitial = {
@@ -24,6 +24,7 @@ type BookingInitial = {
   checkInTime?: string;
   checkOutTime?: string;
   totalValue?: number;
+  signalValue?: number;
   paymentType?: "SIGNAL_50_50" | "FULL_100";
   paymentStatus?: string;
   signalPaymentDate?: string | null;
@@ -54,12 +55,16 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
   const [totalValue, setTotalValue] = useState(String(initial?.totalValue ?? ""));
   const [paymentType, setPaymentType] = useState<"SIGNAL_50_50" | "FULL_100">(initial?.paymentType || "SIGNAL_50_50");
   const [initialPaymentMethod, setInitialPaymentMethod] = useState("PIX");
+  const [signalValue, setSignalValue] = useState(initial?.signalValue != null ? String(initial.signalValue) : "");
   const [signalPaymentDate, setSignalPaymentDate] = useState(initial?.signalPaymentDate?.slice(0, 10) || "");
   const [remainingPaymentDate, setRemainingPaymentDate] = useState(initial?.remainingPaymentDate?.slice(0, 10) || "");
   const [fullPaymentDate, setFullPaymentDate] = useState(initial?.fullPaymentDate?.slice(0, 10) || "");
   const [cancellationDeadline, setCancellationDeadline] = useState(initial?.cancellationDeadline?.slice(0, 10) || "");
   const days = Math.max(1, Number(totalDays) || 1);
   const total = Math.max(0, Number(totalValue) || 0);
+  const signalAmount = Math.max(0, Number(signalValue) || 0);
+  const signalPercentage = total > 0 ? (signalAmount / total) * 100 : 0;
+  const remainingAfterSignal = Math.max(0, total - signalAmount);
   const endDate = useMemo(() => {
     if (!startDate) return "";
     const date = new Date(startDate + "T00:00:00Z");
@@ -89,7 +94,8 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
     const payload = {
       clientName, clientPhone, clientRG, clientCPF, clientAddress, clientCity, clientState,
       clientNeighborhood, clientNumber, startDate, totalDays: days, checkInTime, checkOutTime,
-      totalValue: total, paymentType, initialPaymentMethod, signalPaymentDate, remainingPaymentDate, fullPaymentDate, cancellationDeadline,
+      totalValue: total, paymentType, signalValue: paymentType === "SIGNAL_50_50" ? signalAmount : total,
+      initialPaymentMethod, signalPaymentDate, remainingPaymentDate, fullPaymentDate, cancellationDeadline,
     };
     const response = await fetch(initial?.id ? "/api/bookings/" + initial.id : "/api/bookings", {
       method: initial?.id ? "PATCH" : "POST",
@@ -153,13 +159,14 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
         <h2>Valores e pagamento</h2>
         <p className="section-description">Os valores ficam associados a esta hospedagem e podem ser atualizados depois.</p>
         <div className="form-grid">
-          <label className="form-field"><span className="field-label">Valor total (R$) *</span><input className="field" type="number" min="0" step="0.01" required value={totalValue} onChange={(e) => setTotalValue(e.target.value)} placeholder="0,00" /></label>
+          <label className="form-field"><span className="field-label">Valor total (R$) *</span><input className="field" type="number" min="0.01" step="0.01" required value={totalValue} onChange={(e) => setTotalValue(e.target.value)} placeholder="0,00" /></label>
           <label className="form-field"><span className="field-label">Forma de pagamento *</span>
             <select className="select-field" value={paymentType} onChange={(e) => setPaymentType(e.target.value as "SIGNAL_50_50" | "FULL_100")}>
-              <option value="SIGNAL_50_50">Sinal de 50% + restante</option><option value="FULL_100">Pagamento integral</option>
+              <option value="SIGNAL_50_50">Sinal informado + restante</option><option value="FULL_100">Pagamento integral</option>
             </select>
           </label>
           {paymentType === "SIGNAL_50_50" ? <>
+            <label className="form-field"><span className="field-label">Valor do sinal (R$) *</span><input className="field" type="number" required min="0.01" max={total || undefined} step="0.01" value={signalValue} onChange={(e) => setSignalValue(e.target.value)} placeholder="Informe o valor do sinal" /></label>
             <label className="form-field"><span className="field-label">Data prevista do sinal *</span><input className="field" type="date" required value={signalPaymentDate} onChange={(e) => setSignalPaymentDate(e.target.value)} /></label>
             <label className="form-field"><span className="field-label">Data prevista do restante *</span><input className="field" type="date" required value={remainingPaymentDate} onChange={(e) => setRemainingPaymentDate(e.target.value)} /></label>
           </> : <>
@@ -169,8 +176,8 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
         </div>
         <div className="calculated-row">
           <div className="calculated-box"><span><Calculator size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />Valor por diária</span><strong>{money(total / days)}</strong></div>
-          <div className="calculated-box"><span>Sinal previsto</span><strong>{money(total / 2)}</strong></div>
-          <div className="calculated-box"><span>Saldo previsto</span><strong>{money(total)}</strong></div>
+          <div className="calculated-box"><span>{paymentType === "SIGNAL_50_50" ? "Sinal · " + percentage(signalPercentage) : "Pagamento integral"}</span><strong>{money(paymentType === "SIGNAL_50_50" ? signalAmount : total)}</strong></div>
+          <div className="calculated-box"><span>{paymentType === "SIGNAL_50_50" ? "Saldo após o sinal" : "Saldo restante"}</span><strong>{money(paymentType === "SIGNAL_50_50" ? remainingAfterSignal : 0)}</strong></div>
         </div>
       </section>
       <section className="card form-section">

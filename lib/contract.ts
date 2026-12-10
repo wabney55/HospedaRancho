@@ -2,7 +2,7 @@ import { Document, Packer, Paragraph, TextRun, AlignmentType } from "docx";
 import PDFDocument from "pdfkit";
 import type { Booking } from "@prisma/client";
 import { dateLabel } from "@/lib/dates";
-import { money } from "@/lib/format";
+import { money, percentage } from "@/lib/format";
 import type { LandlordConfiguration } from "@/lib/contract-settings";
 
 function contractDate(date: Date) {
@@ -27,14 +27,16 @@ export function contractLines(booking: Booking, landlord: LandlordConfiguration,
   const start = dateLabel(booking.startDate) + " às " + booking.checkInTime;
   const end = dateLabel(booking.endDate) + " às " + booking.checkOutTime;
   const locatarioAddress = addressOf(booking) || "__________________________________________________";
+  const signalPercentage = booking.totalValue > 0 ? (Number(booking.signalValue) / Number(booking.totalValue)) * 100 : 0;
+  const remainingValue = Math.max(0, Number(booking.totalValue) - Number(booking.signalValue));
   const paymentClause =
     booking.paymentType === "FULL_100"
-      ? "Fica ajustado que 100% do valor total foi pago no dia " +
+      ? "Fica ajustado que 100% do valor total, correspondente a " + money(booking.totalValue) + ", foi pago no dia " +
         (booking.fullPaymentDate ? dateLabel(booking.fullPaymentDate) : "________________") +
         "."
-      : "Fica ajustado que 50% do valor total deverá ser pago até " +
+      : "Fica ajustado que o LOCATÁRIO pagará como sinal o valor de " + money(Number(booking.signalValue)) + " (" + percentage(signalPercentage) + " do valor total), até " +
         (booking.signalPaymentDate ? dateLabel(booking.signalPaymentDate) : "________________") +
-        " como SINAL DO PAGAMENTO, sendo o restante pago até " +
+        ". O saldo restante, no valor de " + money(remainingValue) + ", deverá ser pago até " +
         (booking.remainingPaymentDate ? dateLabel(booking.remainingPaymentDate) : "________________") +
         ".";
 
@@ -102,7 +104,7 @@ export function contractLines(booking: Booking, landlord: LandlordConfiguration,
     "CLÁUSULA SEXTA - DA DESISTÊNCIA",
     "6.1 Em caso de desistência da locação por parte do LOCATÁRIO, comunicada até " +
       (booking.cancellationDeadline ? dateLabel(booking.cancellationDeadline) : "________________") +
-      ", o inquilino perderá 100% (cem por cento) do SINAL depositado.",
+      ", o inquilino perderá 100% (cem por cento) do SINAL depositado, correspondente a " + money(Number(booking.signalValue)) + ".",
     "6.2 Em caso de desistência da locação por parte do LOCADOR, sem justo motivo, será devido ao LOCATÁRIO a pena de multa no valor de 20% (vinte por cento) do valor do SINAL.",
     "",
     "CLÁUSULA SÉTIMA - DA CONSERVAÇÃO",

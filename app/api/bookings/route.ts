@@ -98,7 +98,7 @@ export async function POST(request: NextRequest) {
         checkOutTime: input.checkOutTime,
         totalValue: input.totalValue,
         dailyValue: input.totalValue / input.totalDays,
-        signalValue: input.totalValue / 2,
+        signalValue: input.paymentType === "SIGNAL_50_50" ? input.signalValue : input.totalValue,
         paymentType: input.paymentType as PaymentType,
         paymentStatus: input.paymentType === "FULL_100" ? PaymentStatus.PAGO_TOTAL : PaymentStatus.PENDENTE,
         signalPaymentDate: input.signalPaymentDate ? parseDay(input.signalPaymentDate) : null,

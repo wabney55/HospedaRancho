@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Check, Clock3, X } from "lucide-react";
 import { EmptyState, LoadingBlock, Notice, PageHeading } from "@/components/ui";
 import { shortDate } from "@/lib/format";
+import { whatsappLink } from "@/lib/whatsapp";
 
 type RequestRow = { id: string; clientName: string; clientPhone: string; startDate: string; endDate: string; totalDays: number; createdAt: string };
 
@@ -49,7 +50,7 @@ export function Approvals() {
             <div className="list-avatar"><Clock3 size={16} /></div>
             <div className="approval-main">
               <h3>{row.clientName}</h3>
-              <p>{row.clientPhone} · {shortDate(row.startDate)} – {shortDate(row.endDate)} · {row.totalDays} {row.totalDays === 1 ? "diária" : "diárias"}</p>
+              <p><a aria-label={"Abrir WhatsApp com " + row.clientName} href={whatsappLink(row.clientPhone)} target="_blank" rel="noopener noreferrer">{row.clientPhone}</a> · {shortDate(row.startDate)} – {shortDate(row.endDate)} · {row.totalDays} {row.totalDays === 1 ? "diária" : "diárias"}</p>
               <p>Enviado em {shortDate(row.createdAt)}</p>
             </div>
             <div className="approval-actions">

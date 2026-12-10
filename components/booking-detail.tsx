@@ -6,9 +6,10 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Download, FileText, ReceiptText, Trash2, Wallet } from "lucide-react";
 import { BookingForm } from "@/components/booking-form";
 import { EmptyState, LoadingBlock, Notice, PageHeading, StatusPill } from "@/components/ui";
-import { dateInputValue, money, shortDate } from "@/lib/format";
+import { dateInputValue, money, percentage, shortDate } from "@/lib/format";
 import { todayDate } from "@/lib/dates";
 import { paymentMethods, paymentMethodLabel } from "@/lib/payment-methods";
+import { whatsappLink } from "@/lib/whatsapp";
 
 type PaymentRow = { id: string; amount: number; paidAt: string; method: string; note: string | null };
 type BookingData = {
@@ -106,7 +107,7 @@ export function BookingDetail({ id, role }: { id: string; role: string }) {
     clientState: booking.clientState, clientNeighborhood: booking.clientNeighborhood, clientNumber: booking.clientNumber,
     startDate: dateInputValue(booking.startDate), totalDays: booking.totalDays, checkInTime: booking.checkInTime,
     checkOutTime: booking.checkOutTime, totalValue: booking.totalValue, paymentType: booking.paymentType,
-    signalPaymentDate: booking.signalPaymentDate, remainingPaymentDate: booking.remainingPaymentDate,
+    signalValue: booking.signalValue, signalPaymentDate: booking.signalPaymentDate, remainingPaymentDate: booking.remainingPaymentDate,
     fullPaymentDate: booking.fullPaymentDate,
     cancellationDeadline: dateInputValue(booking.cancellationDeadline),
     status: booking.status,
@@ -114,7 +115,7 @@ export function BookingDetail({ id, role }: { id: string; role: string }) {
   };
   return (
     <>
-      <PageHeading eyebrow="Agendamento" title={booking.clientName} description={shortDate(booking.startDate) + " – " + shortDate(booking.endDate) + " · " + booking.totalDays + (booking.totalDays === 1 ? " diária" : " diárias")} action={<><StatusPill status={booking.status} /><Link className="button button-secondary" href="/agendamentos"><ArrowLeft size={14} /> Lista</Link></>} />
+      <PageHeading eyebrow="Agendamento" title={booking.clientName} description={shortDate(booking.startDate) + " – " + shortDate(booking.endDate) + " · " + booking.totalDays + (booking.totalDays === 1 ? " diária" : " diárias")} action={<><a className="button button-secondary" href={whatsappLink(booking.clientPhone)} target="_blank" rel="noopener noreferrer">WhatsApp</a><StatusPill status={booking.status} /><Link className="button button-secondary" href="/agendamentos"><ArrowLeft size={14} /> Lista</Link></>} />
       {notice ? <Notice>{notice}</Notice> : null}
       {error ? <Notice tone="error">{error}</Notice> : null}
       <div className="detail-layout">
@@ -125,7 +126,7 @@ export function BookingDetail({ id, role }: { id: string; role: string }) {
             <div className="payment-summary">
               <div className="payment-sum-cell"><span>Valor total</span><strong>{money(booking.totalValue)}</strong></div>
               <div className="payment-sum-cell"><span>Já recebido</span><strong>{money(booking.totalPaid)}</strong></div>
-              <div className="payment-sum-cell"><span>Sinal previsto</span><strong>{money(booking.signalValue)}</strong></div>
+              <div className="payment-sum-cell"><span>Sinal previsto · {percentage(booking.totalValue > 0 ? (booking.signalValue / booking.totalValue) * 100 : 0)}</span><strong>{money(booking.signalValue)}</strong></div>
               <div className="payment-sum-cell"><span>Saldo restante</span><strong>{money(booking.balance)}</strong></div>
               {booking.status === "CANCELADO" ? <>
                 <div className="payment-sum-cell"><span>Valores devolvidos</span><strong>{money(booking.refundAmount)}</strong></div>

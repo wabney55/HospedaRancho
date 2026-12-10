@@ -24,11 +24,19 @@ export const bookingSchema = z.object({
   checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default("11:00"),
   totalValue: money.positive(),
   paymentType: z.enum(["SIGNAL_50_50", "FULL_100"]),
+  signalValue: money.default(0),
   initialPaymentMethod: paymentMethodSchema.default("PIX"),
   signalPaymentDate: dateText.optional().or(z.literal("")),
   remainingPaymentDate: dateText.optional().or(z.literal("")),
   fullPaymentDate: dateText.optional().or(z.literal("")),
   cancellationDeadline: dateText.optional().or(z.literal("")),
+}).superRefine((value, context) => {
+  if (value.paymentType === "SIGNAL_50_50" && value.signalValue <= 0) {
+    context.addIssue({ code: "custom", path: ["signalValue"], message: "Informe o valor do sinal." });
+  }
+  if (value.paymentType === "SIGNAL_50_50" && value.signalValue > value.totalValue) {
+    context.addIssue({ code: "custom", path: ["signalValue"], message: "O sinal não pode ser maior que o valor total." });
+  }
 });
 
 export const publicRequestSchema = z.object({

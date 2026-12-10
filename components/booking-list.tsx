@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Search, Plus, ArrowUpRight } from "lucide-react";
 import { EmptyState, LoadingBlock, Notice, PageHeading, StatusPill } from "@/components/ui";
 import { money, shortDate } from "@/lib/format";
+import { whatsappLink } from "@/lib/whatsapp";
 
 type BookingRow = {
   id: string; clientName: string; clientPhone: string; startDate: string; endDate: string;
@@ -56,7 +57,7 @@ export function BookingList({ role }: { role: string }) {
               <div className="booking-date-chip"><strong>{new Date(booking.startDate).getUTCDate()}</strong><span>{new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC",month:"short"}).format(new Date(booking.startDate)).replace(".","")}</span></div>
               <div className="booking-primary">
                 <strong>{booking.clientName}</strong>
-                <div className="booking-sub">{shortDate(booking.startDate)} – {shortDate(booking.endDate)} · {booking.totalDays} {booking.totalDays === 1 ? "diária" : "diárias"} · {booking.clientPhone}</div>
+                <div className="booking-sub">{shortDate(booking.startDate)} – {shortDate(booking.endDate)} · {booking.totalDays} {booking.totalDays === 1 ? "diária" : "diárias"} · <a aria-label={"Abrir WhatsApp com " + booking.clientName} href={whatsappLink(booking.clientPhone)} target="_blank" rel="noopener noreferrer">{booking.clientPhone}</a></div>
                 <div className="booking-statuses"><StatusPill status={booking.status} /><StatusPill status={booking.paymentStatus} /></div>
               </div>
               {isAdmin ? <div className="booking-finance"><strong>{booking.status === "CANCELADO" ? money(booking.cashRetained || 0) : money(booking.totalValue || 0)}</strong><span>{booking.status === "CANCELADO" ? money(booking.refundAmount || 0) + " devolvido" : money(booking.balance || 0) + " em aberto"}</span></div> : null}
