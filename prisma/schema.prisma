@@ -1,0 +1,105 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id        String   @id @default(cuid())
+  username  String   @unique
+  email     String?  @unique
+  password  String
+  name      String
+  role      Role     @default(USER)
+  isActive  Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  payments  Payment[]
+}
+
+enum Role {
+  SUPER_ADMIN
+  ADMIN
+  USER
+}
+
+model Booking {
+  id                    String        @id @default(cuid())
+  clientName            String
+  clientPhone           String
+  clientRG              String?
+  clientCPF             String?
+  clientAddress         String?
+  clientCity            String?
+  clientState           String?
+  clientNeighborhood    String?
+  clientNumber          String?
+  startDate             DateTime      @db.Date
+  endDate               DateTime      @db.Date
+  checkInTime           String        @default("14:00")
+  checkOutTime          String        @default("11:00")
+  totalDays             Int
+  totalValue            Decimal       @default(0) @db.Decimal(12, 2)
+  dailyValue            Decimal       @default(0) @db.Decimal(12, 2)
+  signalValue           Decimal       @default(0) @db.Decimal(12, 2)
+  paymentType           PaymentType   @default(SIGNAL_50_50)
+  paymentStatus         PaymentStatus @default(PENDENTE)
+  signalPaymentDate     DateTime?     @db.Date
+  remainingPaymentDate  DateTime?     @db.Date
+  fullPaymentDate       DateTime?     @db.Date
+  contractGenerated     Boolean       @default(false)
+  contractGeneratedAt   DateTime?
+  status                BookingStatus @default(PENDENTE_APROVACAO)
+  rejectionReason       String?
+  createdAt             DateTime      @default(now())
+  updatedAt             DateTime      @updatedAt
+  payments              Payment[]
+
+  @@index([startDate, endDate])
+  @@index([status, paymentStatus])
+  @@index([clientName])
+}
+
+enum PaymentType {
+  SIGNAL_50_50
+  FULL_100
+}
+
+enum PaymentStatus {
+  PENDENTE
+  SINAL_PAGO
+  PAGO_PARCIAL
+  PAGO_TOTAL
+}
+
+enum BookingStatus {
+  PENDENTE_APROVACAO
+  CONFIRMADO
+  REJEITADO
+  CANCELADO
+  CONCLUIDO
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  bookingId   String
+  amount      Decimal  @db.Decimal(12, 2)
+  paidAt      DateTime @db.Date
+  note        String?
+  createdById String
+  createdAt   DateTime @default(now())
+  booking     Booking  @relation(fields: [bookingId], references: [id], onDelete: Cascade)
+  createdBy   User     @relation(fields: [createdById], references: [id], onDelete: Restrict)
+
+  @@index([bookingId, paidAt])
+}
+
+model BlockedDay {
+  id        String  @id @default(cuid())
+  dayOfWeek Int     @unique
+  isBlocked Boolean @default(false)
+}

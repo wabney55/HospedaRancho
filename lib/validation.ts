@@ -1,0 +1,60 @@
+import { z } from "zod";
+
+const money = z.coerce.number().finite().min(0).max(10000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001);
+const optionalText = z.string().trim().max(250).optional().or(z.literal(""));
+const dateText = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Informe uma data válida.").refine((value) => {
+  const date = new Date(value + "T00:00:00.000Z");
+  return !Number.isNaN(date.getTime()) && date.toISOString().slice(0, 10) === value;
+}, "Informe uma data válida.");
+
+export const bookingSchema = z.object({
+  clientName: z.string().trim().min(2).max(120),
+  clientPhone: z.string().trim().min(8).max(30),
+  clientRG: optionalText,
+  clientCPF: optionalText,
+  clientAddress: optionalText,
+  clientCity: optionalText,
+  clientState: optionalText,
+  clientNeighborhood: optionalText,
+  clientNumber: optionalText,
+  startDate: dateText,
+  totalDays: z.coerce.number().int().min(1).max(90),
+  checkInTime: z.string().regex(/^\d{2}:\d{2}$/).default("14:00"),
+  checkOutTime: z.string().regex(/^\d{2}:\d{2}$/).default("11:00"),
+  totalValue: money.positive(),
+  paymentType: z.enum(["SIGNAL_50_50", "FULL_100"]),
+  signalPaymentDate: dateText.optional().or(z.literal("")),
+  remainingPaymentDate: dateText.optional().or(z.literal("")),
+  fullPaymentDate: dateText.optional().or(z.literal("")),
+});
+
+export const publicRequestSchema = z.object({
+  clientName: z.string().trim().min(2).max(120),
+  clientPhone: z.string().trim().min(8).max(30),
+  startDate: dateText,
+  totalDays: z.coerce.number().int().min(1).max(90),
+});
+
+export const paymentSchema = z.object({
+  amount: z.coerce.number().finite().positive().max(10000000).refine((value) => Math.abs(value * 100 - Math.round(value * 100)) < 0.000001),
+  paidAt: dateText,
+  note: optionalText,
+});
+
+export const userCreateSchema = z.object({
+  username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9_.-]+$/),
+  name: z.string().trim().min(2).max(120),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  password: z.string().min(8).max(128),
+  role: z.enum(["ADMIN", "USER"]),
+});
+
+export const userUpdateSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  email: z.string().trim().email().optional().or(z.literal("")),
+  password: z.string().min(8).max(128).optional().or(z.literal("")),
+  role: z.enum(["ADMIN", "USER"]).optional(),
+  isActive: z.boolean().optional(),
+});
+
+export type BookingInput = z.infer<typeof bookingSchema>;

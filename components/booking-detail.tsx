@@ -1,0 +1,130 @@
+"use client";
+
+import { FormEvent, useCallback, useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter } from "next/navigation";
+import { ArrowLeft, Download, FileText, ReceiptText, Trash2 } from "lucide-react";
+import { BookingForm } from "@/components/booking-form";
+import { EmptyState, LoadingBlock, Notice, PageHeading, StatusPill } from "@/components/ui";
+import { dateInputValue, money, shortDate } from "@/lib/format";
+import { todayDate } from "@/lib/dates";
+
+type PaymentRow = { id: string; amount: number; paidAt: string; note: string | null };
+type BookingData = {
+  id: string; clientName: string; clientPhone: string; clientRG: string | null; clientCPF: string | null;
+  clientAddress: string | null; clientCity: string | null; clientState: string | null;
+  clientNeighborhood: string | null; clientNumber: string | null; startDate: string; endDate: string;
+  totalDays: number; checkInTime: string; checkOutTime: string; totalValue: number; dailyValue: number;
+  signalValue: number; paymentType: "SIGNAL_50_50" | "FULL_100"; paymentStatus: string; status: string;
+  signalPaymentDate: string | null; remainingPaymentDate: string | null; fullPaymentDate: string | null;
+  totalPaid: number; balance: number; contractGenerated: boolean; contractGeneratedAt: string | null; payments: PaymentRow[];
+};
+
+export function BookingDetail({ id }: { id: string }) {
+  const router = useRouter();
+  const [booking, setBooking] = useState<BookingData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const [amount, setAmount] = useState("");
+  const [paidAt, setPaidAt] = useState(todayDate());
+  const [note, setNote] = useState("");
+  const [busy, setBusy] = useState(false);
+  const loadBooking = useCallback(async () => {
+    setLoading(true);
+    const response = await fetch("/api/bookings/" + id);
+    const data = await response.json();
+    if (response.ok) setBooking(data.booking);
+    else setError(data.error || "Não foi possível carregar o agendamento.");
+    setLoading(false);
+  }, [id]);
+  useEffect(() => { void loadBooking(); }, [loadBooking]);
+
+  async function registerPayment(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const response = await fetch("/api/bookings/" + id + "/payments", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ amount: Number(amount), paidAt, note }),
+    });
+    const data = await response.json();
+    setBusy(false);
+    if (!response.ok) { setError(data.error || "Não foi possível registrar o pagamento."); return; }
+    setAmount(""); setNote(""); setNotice("Pagamento registrado e saldo atualizado.");
+    await loadBooking();
+  }
+
+  async function cancelBooking() {
+    if (!window.confirm("Deseja cancelar este agendamento?")) return;
+    const response = await fetch("/api/bookings/" + id, { method: "DELETE" });
+    const data = await response.json();
+    if (!response.ok) { setError(data.error || "Não foi possível cancelar."); return; }
+    setNotice("Agendamento cancelado.");
+    await loadBooking();
+  }
+
+  if (loading && !booking) return <div className="card"><LoadingBlock label="Abrindo os detalhes..." /></div>;
+  if (!booking) return <Notice tone="error">{error || "Agendamento não encontrado."}</Notice>;
+  const contractReady = Boolean(booking.clientRG && booking.clientCPF && booking.clientAddress && booking.clientNumber && booking.clientNeighborhood && booking.clientCity && booking.clientState && booking.totalValue > 0 && (booking.paymentType !== "FULL_100" || booking.paymentStatus === "PAGO_TOTAL"));
+  const canRegisterPayment = booking.status === "CONFIRMADO" && booking.balance > 0 && booking.totalValue > 0;
+  const initial = {
+    id: booking.id, clientName: booking.clientName, clientPhone: booking.clientPhone, clientRG: booking.clientRG,
+    clientCPF: booking.clientCPF, clientAddress: booking.clientAddress, clientCity: booking.clientCity,
+    clientState: booking.clientState, clientNeighborhood: booking.clientNeighborhood, clientNumber: booking.clientNumber,
+    startDate: dateInputValue(booking.startDate), totalDays: booking.totalDays, checkInTime: booking.checkInTime,
+    checkOutTime: booking.checkOutTime, totalValue: booking.totalValue, paymentType: booking.paymentType,
+    signalPaymentDate: booking.signalPaymentDate, remainingPaymentDate: booking.remainingPaymentDate,
+    fullPaymentDate: booking.fullPaymentDate,
+    status: booking.status,
+    paymentStatus: booking.paymentStatus,
+  };
+  return (
+    <>
+      <PageHeading eyebrow="Agendamento" title={booking.clientName} description={shortDate(booking.startDate) + " – " + shortDate(booking.endDate) + " · " + booking.totalDays + (booking.totalDays === 1 ? " diária" : " diárias")} action={<><StatusPill status={booking.status} /><Link className="button button-secondary" href="/agendamentos"><ArrowLeft size={14} /> Lista</Link></>} />
+      {notice ? <Notice>{notice}</Notice> : null}
+      {error ? <Notice tone="error">{error}</Notice> : null}
+      <div className="detail-layout">
+        <div><BookingForm key={booking.id} initial={initial} /></div>
+        <aside className="detail-sidebar">
+          <section className="card card-pad">
+            <div className="card-header"><div><h2>Pagamento desta hospedagem</h2><p>Valores individuais da reserva.</p></div><ReceiptText size={16} color="#78937a" /></div>
+            <div className="payment-summary">
+              <div className="payment-sum-cell"><span>Valor total</span><strong>{money(booking.totalValue)}</strong></div>
+              <div className="payment-sum-cell"><span>Já recebido</span><strong>{money(booking.totalPaid)}</strong></div>
+              <div className="payment-sum-cell"><span>Sinal previsto</span><strong>{money(booking.signalValue)}</strong></div>
+              <div className="payment-sum-cell"><span>Saldo restante</span><strong>{money(booking.balance)}</strong></div>
+            </div>
+            <div style={{ marginTop: 12 }}><StatusPill status={booking.paymentStatus} /></div>
+            <hr className="divider" />
+            <div className="card-header"><div><h2>Registrar pagamento</h2><p>Informe o valor recebido e a data.</p></div></div>
+            {canRegisterPayment ? <form onSubmit={registerPayment}>
+              <label className="form-field"><span className="field-label">Valor recebido (R$)</span><input className="field" required type="number" min="0.01" step="0.01" max={booking.balance} value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" /></label>
+              <label className="form-field" style={{ display: "block", marginTop: 11 }}><span className="field-label">Data</span><input className="field" type="date" required value={paidAt} onChange={(e) => setPaidAt(e.target.value)} /></label>
+              <label className="form-field" style={{ display: "block", marginTop: 11 }}><span className="field-label">Observação (opcional)</span><input className="field" value={note} onChange={(e) => setNote(e.target.value)} placeholder="Pix, dinheiro..." /></label>
+              <button className="button button-primary" style={{ width: "100%", marginTop: 13 }} disabled={busy}>{busy ? "Registrando..." : "Registrar pagamento"}</button>
+            </form> : <div className="field-hint">{booking.totalValue <= 0 ? "Defina o valor total para registrar pagamentos." : "Não há saldo pendente para esta reserva."}</div>}
+            {booking.payments.length ? <div style={{ marginTop: 15 }}><div className="field-label">Histórico</div>
+              {booking.payments.map((payment) => <div className="payment-row" key={payment.id}><div><strong>{money(payment.amount)}</strong><span>{shortDate(payment.paidAt)}{payment.note ? " · " + payment.note : ""}</span></div><span>Recebido</span></div>)}
+            </div> : <div className="field-hint" style={{ marginTop: 14 }}>Nenhum pagamento lançado ainda.</div>}
+          </section>
+          <section className="card card-pad">
+            <div className="card-header"><div><h2>Contrato de locação</h2><p>Gera arquivos Word e PDF com as cláusulas do modelo.</p></div><FileText size={16} color="#78937a" /></div>
+            {contractReady ? <>
+              <div className="contract-actions">
+                <a className="button button-secondary button-small" href={"/api/bookings/" + id + "/contract?format=pdf"}><Download size={13} /> Baixar PDF</a>
+                <a className="button button-secondary button-small" href={"/api/bookings/" + id + "/contract?format=docx"}><Download size={13} /> Baixar Word</a>
+              </div>
+              <div className="field-hint">A data será a do momento em que você baixar o contrato.</div>
+              {booking.contractGeneratedAt ? <div className="field-hint">Gerado anteriormente em {shortDate(booking.contractGeneratedAt)}.</div> : null}
+            </> : <div className="field-hint">{booking.paymentType === "FULL_100" && booking.paymentStatus !== "PAGO_TOTAL" ? "Registre o pagamento integral para liberar este contrato." : "Para liberar o contrato, preencha os dados de documento e endereço no formulário."}</div>}
+          </section>
+          <section className="card card-pad">
+            <div className="card-header"><div><h2>Encerrar hospedagem</h2><p>O cancelamento tira o período da disponibilidade.</p></div></div>
+            {booking.status === "CANCELADO" ? <StatusPill status={booking.status} /> : <button className="button button-danger" onClick={cancelBooking}><Trash2 size={14} /> Cancelar agendamento</button>}
+          </section>
+        </aside>
+      </div>
+    </>
+  );
+}

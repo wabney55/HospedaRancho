@@ -63,4 +63,3 @@ Configure as mesmas variáveis em Preview somente se quiser que esses ambientes 
 - O contrato usa os dados da hospedagem, documentos e endereço do locatário, cláusulas do modelo e data do momento da geração. Os dados de identificação e contato do locador são configurados em variáveis de ambiente.
 - Ao criar uma hospedagem com pagamento integral no ato, o sistema registra o valor total como recebido na data informada.
 - A disponibilidade verifica os dias da semana configurados e períodos já reservados ou aguardando aprovação.
-

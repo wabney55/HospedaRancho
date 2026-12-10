@@ -1,0 +1,72 @@
+import { NextRequest, NextResponse } from "next/server";
+import { PaymentStatus } from "@prisma/client";
+import { prisma } from "@/lib/db";
+import { requireUser, isFinancialAdmin } from "@/lib/permissions";
+import { apiError } from "@/lib/http";
+import { monthRange, parseDay, todayDate } from "@/lib/dates";
+
+export async function GET(request: NextRequest) {
+  try {
+    const user = await requireUser();
+    const range = monthRange(request.nextUrl.searchParams.get("month") || undefined);
+    const today = parseDay(todayDate());
+    const [monthCount, nextBooking, unpaid, pendingCount] = await Promise.all([
+      prisma.booking.count({ where: { startDate: { lt: range.end }, endDate: { gt: range.start }, status: { notIn: ["CANCELADO", "REJEITADO"] } } }),
+      prisma.booking.findFirst({
+        where: { status: "CONFIRMADO", startDate: { gte: today } },
+        orderBy: { startDate: "asc" },
+        select: { clientName: true, startDate: true, endDate: true, id: true },
+      }),
+      prisma.booking.findMany({
+        where: { status: "CONFIRMADO", paymentStatus: { not: PaymentStatus.PAGO_TOTAL } },
+        orderBy: { startDate: "asc" },
+        select: { id: true, clientName: true, startDate: true, paymentStatus: true },
+        take: 8,
+      }),
+      prisma.booking.count({ where: { status: "PENDENTE_APROVACAO" } }),
+    ]);
+    const result: Record<string, unknown> = {
+      monthCount,
+      nextBooking,
+      unpaid,
+      pendingCount,
+    };
+
+    if (isFinancialAdmin(user)) {
+      const [payments, confirmed] = await Promise.all([
+        prisma.payment.findMany({
+          where: { paidAt: { gte: range.start, lt: range.end } },
+          select: { amount: true },
+        }),
+        prisma.booking.findMany({
+          where: { status: "CONFIRMADO", paymentStatus: { not: PaymentStatus.PAGO_TOTAL } },
+          include: { payments: { select: { amount: true } } },
+          orderBy: { startDate: "asc" },
+        }),
+      ]);
+      const totalReceived = payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+      const debtors = confirmed
+        .map((booking) => {
+          const totalPaid = booking.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+          return {
+            id: booking.id,
+            clientName: booking.clientName,
+            startDate: booking.startDate,
+            paymentStatus: booking.paymentStatus,
+            totalValue: Number(booking.totalValue),
+            totalPaid,
+            balance: Math.max(0, Number(booking.totalValue) - totalPaid),
+          };
+        })
+        .filter((booking) => booking.balance > 0);
+      result.financial = {
+        totalReceived,
+        totalToReceive: debtors.reduce((sum, booking) => sum + booking.balance, 0),
+        debtors,
+      };
+    }
+    return NextResponse.json(result);
+  } catch (error) {
+    return apiError(error);
+  }
+}

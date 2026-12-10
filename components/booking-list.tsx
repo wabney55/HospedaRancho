@@ -1,0 +1,69 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { Search, Plus, ArrowUpRight } from "lucide-react";
+import { EmptyState, LoadingBlock, Notice, PageHeading, StatusPill } from "@/components/ui";
+import { money, shortDate } from "@/lib/format";
+
+type BookingRow = {
+  id: string; clientName: string; clientPhone: string; startDate: string; endDate: string;
+  totalDays: number; status: string; paymentStatus: string; totalValue?: number; totalPaid?: number; balance?: number;
+};
+
+export function BookingList({ role }: { role: string }) {
+  const [month, setMonth] = useState("");
+  const [status, setStatus] = useState("");
+  const [paymentStatus, setPaymentStatus] = useState("");
+  const [search, setSearch] = useState("");
+  const [bookings, setBookings] = useState<BookingRow[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+  const isAdmin = role !== "USER";
+  useEffect(() => {
+    let alive = true;
+    const params = new URLSearchParams();
+    if (month) params.set("month", month);
+    if (status) params.set("status", status);
+    if (paymentStatus) params.set("paymentStatus", paymentStatus);
+    if (search.trim()) params.set("q", search.trim());
+    setLoading(true);
+    fetch("/api/bookings?" + params.toString())
+      .then((res) => res.json())
+      .then((data) => { if (alive) { setBookings(data.bookings || []); setError(data.error || ""); } })
+      .finally(() => { if (alive) setLoading(false); });
+    return () => { alive = false; };
+  }, [month, status, paymentStatus, search]);
+  return (
+    <>
+      <PageHeading eyebrow="Reservas" title="Agendamentos" description="Consulte e organize as hospedagens do Rancho." action={<Link className="button button-primary" href="/agendamentos/novo"><Plus size={15} /> Novo agendamento</Link>} />
+      <div className="card card-pad">
+        <div className="toolbar">
+          <div className="search-field"><Search size={14} /><input className="field" value={search} onChange={(e) => setSearch(e.target.value)} placeholder="Buscar pelo nome" /></div>
+          <input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(e) => setMonth(e.target.value)} />
+          <select aria-label="Status da reserva" className="select-field" value={status} onChange={(e) => setStatus(e.target.value)}>
+            <option value="">Todos os status</option><option value="PENDENTE_APROVACAO">Aguardando aprovação</option><option value="CONFIRMADO">Confirmado</option><option value="CANCELADO">Cancelado</option><option value="CONCLUIDO">Concluído</option>
+          </select>
+          <select aria-label="Status do pagamento" className="select-field" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
+            <option value="">Todos os pagamentos</option><option value="PENDENTE">Pendente</option><option value="SINAL_PAGO">Sinal pago</option><option value="PAGO_PARCIAL">Parcial</option><option value="PAGO_TOTAL">Pago</option>
+          </select>
+        </div>
+        {error ? <Notice tone="error">{error}</Notice> : null}
+        {loading ? <LoadingBlock label="Buscando agendamentos..." /> : bookings.length ? <div className="booking-cards">
+          {bookings.map((booking) => (
+            <article className="card booking-card" key={booking.id}>
+              <div className="booking-date-chip"><strong>{new Date(booking.startDate).getUTCDate()}</strong><span>{new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC",month:"short"}).format(new Date(booking.startDate)).replace(".","")}</span></div>
+              <div className="booking-primary">
+                <strong>{booking.clientName}</strong>
+                <div className="booking-sub">{shortDate(booking.startDate)} – {shortDate(booking.endDate)} · {booking.totalDays} {booking.totalDays === 1 ? "diária" : "diárias"} · {booking.clientPhone}</div>
+                <div className="booking-statuses"><StatusPill status={booking.status} /><StatusPill status={booking.paymentStatus} /></div>
+              </div>
+              {isAdmin ? <div className="booking-finance"><strong>{money(booking.totalValue || 0)}</strong><span>{money(booking.balance || 0)} em aberto</span></div> : null}
+              <div className="booking-actions"><Link aria-label={"Ver " + booking.clientName} className="button button-secondary button-small" href={"/agendamentos/" + booking.id}><ArrowUpRight size={14} /> Ver</Link></div>
+            </article>
+          ))}
+        </div> : <EmptyState title="Nenhum agendamento encontrado" detail="Ajuste os filtros ou crie uma nova hospedagem para começar." />}
+      </div>
+    </>
+  );
+}
