@@ -57,4 +57,14 @@ export const userUpdateSchema = z.object({
   isActive: z.boolean().optional(),
 });
 
+export const contractSettingsSchema = z.object({
+  name: z.string().trim().min(2).max(120),
+  nationality: z.string().trim().min(2).max(60),
+  maritalStatus: z.string().trim().min(2).max(60),
+  rg: z.string().trim().min(2).max(40),
+  cpf: z.string().trim().min(2).max(30),
+  address: z.string().trim().min(5).max(250),
+  phone: z.string().trim().min(8).max(30),
+});
+
 export type BookingInput = z.infer<typeof bookingSchema>;

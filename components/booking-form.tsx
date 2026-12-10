@@ -162,7 +162,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
         </div>
       </section>
       <section className="card form-section">
-        <h2>Dados para o contrato</h2>
+        <h2>Dados do locatário no contrato</h2>
         <p className="section-description">O contrato só poderá ser gerado quando todos os dados abaixo estiverem preenchidos.</p>
         <label className="checkbox-row" style={{ marginBottom: 16 }}>
           <input type="checkbox" checked={contractDetails} onChange={(e) => setContractDetails(e.target.checked)} />

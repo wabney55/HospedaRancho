@@ -103,3 +103,15 @@ model BlockedDay {
   dayOfWeek Int     @unique
   isBlocked Boolean @default(false)
 }
+
+model ContractSettings {
+  id            String   @id @default("default")
+  name          String
+  nationality   String
+  maritalStatus String
+  rg            String
+  cpf           String
+  address       String
+  phone         String
+  updatedAt     DateTime @updatedAt
+}

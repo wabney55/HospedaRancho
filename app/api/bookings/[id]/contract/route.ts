@@ -2,7 +2,8 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
-import { createContractDocx, createContractPdf, landlordConfiguration } from "@/lib/contract";
+import { createContractDocx, createContractPdf } from "@/lib/contract";
+import { getLandlordConfiguration } from "@/lib/contract-settings";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -12,10 +13,13 @@ export async function GET(request: NextRequest, context: Context) {
     const { id } = await context.params;
     const format = request.nextUrl.searchParams.get("format") || "pdf";
     if (format !== "pdf" && format !== "docx") return badRequest("Formato inválido.");
-    if (!landlordConfiguration()) {
-      return badRequest("Configure os dados do locador nas variáveis de ambiente antes de gerar contratos.", 422);
+    const [booking, landlord] = await Promise.all([
+      prisma.booking.findUniqueOrThrow({ where: { id } }),
+      getLandlordConfiguration(),
+    ]);
+    if (!landlord) {
+      return badRequest("Configure os dados do locador em Configurações antes de gerar contratos.", 422);
     }
-    const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
     if (booking.status !== "CONFIRMADO") return badRequest("Confirme o agendamento antes de gerar o contrato.", 409);
     if (
       !booking.clientRG ||
@@ -41,8 +45,8 @@ export async function GET(request: NextRequest, context: Context) {
     const generatedAt = new Date();
     const file =
       format === "docx"
-        ? await createContractDocx(booking, generatedAt)
-        : await createContractPdf(booking, generatedAt);
+        ? await createContractDocx(booking, landlord, generatedAt)
+        : await createContractPdf(booking, landlord, generatedAt);
     await prisma.booking.update({
       where: { id },
       data: { contractGenerated: true, contractGeneratedAt: generatedAt },

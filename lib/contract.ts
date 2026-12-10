@@ -3,17 +3,7 @@ import PDFDocument from "pdfkit";
 import type { Booking } from "@prisma/client";
 import { dateLabel } from "@/lib/dates";
 import { money } from "@/lib/format";
-
-export function landlordConfiguration() {
-  const values = {
-    name: process.env.LANDLORD_NAME?.trim() || "",
-    rg: process.env.LANDLORD_RG?.trim() || "",
-    cpf: process.env.LANDLORD_CPF?.trim() || "",
-    address: process.env.LANDLORD_ADDRESS?.trim() || "",
-    phone: process.env.LANDLORD_PHONE?.trim() || "",
-  };
-  return Object.values(values).every(Boolean) ? values : null;
-}
+import type { LandlordConfiguration } from "@/lib/contract-settings";
 
 function contractDate(date: Date) {
   const value = dateLabel(date);
@@ -33,9 +23,7 @@ function addressOf(booking: Booking) {
     .join(", ");
 }
 
-export function contractLines(booking: Booking, generatedAt = new Date()) {
-  const landlord = landlordConfiguration();
-  if (!landlord) throw new Error("CONTRACT_CONFIGURATION_MISSING");
+export function contractLines(booking: Booking, landlord: LandlordConfiguration, generatedAt = new Date()) {
   const start = dateLabel(booking.startDate) + " às " + booking.checkInTime;
   const end = dateLabel(booking.endDate) + " às " + booking.checkOutTime;
   const locatarioAddress = addressOf(booking) || "__________________________________________________";
@@ -53,7 +41,7 @@ export function contractLines(booking: Booking, generatedAt = new Date()) {
   return [
     "CONTRATO DE LOCAÇÃO DE IMÓVEL RANCHO VERANEIO POUZADA (RANCHO GRUGEL)",
     "",
-    "LOCADOR: " + landlord.name + " brasileiro, casado, portadora do RG nº " + landlord.rg + " e do CPF nº " + landlord.cpf + ", residente e domiciliada na " + landlord.address + ".",
+    "LOCADOR: " + landlord.name + ", nacionalidade " + landlord.nationality + ", estado civil " + landlord.maritalStatus + ", RG nº " + landlord.rg + ", CPF nº " + landlord.cpf + ", residente no endereço " + landlord.address + ".",
     "LOCATÁRIO: " +
       booking.clientName +
       ", portador(a) da cédula de identidade R.G. nº " +
@@ -154,8 +142,8 @@ function isHeading(line: string) {
   return line.startsWith("CLÁUSULA ") || line.startsWith("CLAUSULA ");
 }
 
-export async function createContractDocx(booking: Booking, generatedAt = new Date()) {
-  const lines = contractLines(booking, generatedAt);
+export async function createContractDocx(booking: Booking, landlord: LandlordConfiguration, generatedAt = new Date()) {
+  const lines = contractLines(booking, landlord, generatedAt);
   const paragraphs = lines.map((line, index) => {
     const title = index === 0;
     const heading = isHeading(line);
@@ -183,8 +171,8 @@ export async function createContractDocx(booking: Booking, generatedAt = new Dat
   return Packer.toBuffer(doc);
 }
 
-export async function createContractPdf(booking: Booking, generatedAt = new Date()) {
-  const lines = contractLines(booking, generatedAt);
+export async function createContractPdf(booking: Booking, landlord: LandlordConfiguration, generatedAt = new Date()) {
+  const lines = contractLines(booking, landlord, generatedAt);
   const doc = new PDFDocument({ size: "A4", margins: { top: 52, bottom: 52, left: 58, right: 58 } });
   const chunks: Buffer[] = [];
   const result = new Promise<Buffer>((resolve, reject) => {
