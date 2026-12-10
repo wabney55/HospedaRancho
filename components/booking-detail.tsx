@@ -16,7 +16,7 @@ type BookingData = {
   clientNeighborhood: string | null; clientNumber: string | null; startDate: string; endDate: string;
   totalDays: number; checkInTime: string; checkOutTime: string; totalValue: number; dailyValue: number;
   signalValue: number; paymentType: "SIGNAL_50_50" | "FULL_100"; paymentStatus: string; status: string;
-  signalPaymentDate: string | null; remainingPaymentDate: string | null; fullPaymentDate: string | null;
+  signalPaymentDate: string | null; remainingPaymentDate: string | null; fullPaymentDate: string | null; cancellationDeadline: string | null;
   totalPaid: number; balance: number; contractGenerated: boolean; contractGeneratedAt: string | null; payments: PaymentRow[];
 };
 
@@ -66,7 +66,7 @@ export function BookingDetail({ id }: { id: string }) {
 
   if (loading && !booking) return <div className="card"><LoadingBlock label="Abrindo os detalhes..." /></div>;
   if (!booking) return <Notice tone="error">{error || "Agendamento não encontrado."}</Notice>;
-  const contractReady = Boolean(booking.clientRG && booking.clientCPF && booking.clientAddress && booking.clientNumber && booking.clientNeighborhood && booking.clientCity && booking.clientState && booking.totalValue > 0 && (booking.paymentType !== "FULL_100" || booking.paymentStatus === "PAGO_TOTAL"));
+  const contractReady = Boolean(booking.clientRG && booking.clientCPF && booking.clientAddress && booking.clientNumber && booking.clientNeighborhood && booking.clientCity && booking.clientState && booking.cancellationDeadline && booking.totalValue > 0 && (booking.paymentType !== "FULL_100" || booking.paymentStatus === "PAGO_TOTAL"));
   const canRegisterPayment = booking.status === "CONFIRMADO" && booking.balance > 0 && booking.totalValue > 0;
   const initial = {
     id: booking.id, clientName: booking.clientName, clientPhone: booking.clientPhone, clientRG: booking.clientRG,
@@ -76,6 +76,7 @@ export function BookingDetail({ id }: { id: string }) {
     checkOutTime: booking.checkOutTime, totalValue: booking.totalValue, paymentType: booking.paymentType,
     signalPaymentDate: booking.signalPaymentDate, remainingPaymentDate: booking.remainingPaymentDate,
     fullPaymentDate: booking.fullPaymentDate,
+    cancellationDeadline: dateInputValue(booking.cancellationDeadline),
     status: booking.status,
     paymentStatus: booking.paymentStatus,
   };
@@ -117,7 +118,7 @@ export function BookingDetail({ id }: { id: string }) {
               </div>
               <div className="field-hint">A data será a do momento em que você baixar o contrato.</div>
               {booking.contractGeneratedAt ? <div className="field-hint">Gerado anteriormente em {shortDate(booking.contractGeneratedAt)}.</div> : null}
-            </> : <div className="field-hint">{booking.paymentType === "FULL_100" && booking.paymentStatus !== "PAGO_TOTAL" ? "Registre o pagamento integral para liberar este contrato." : "Para liberar o contrato, preencha os dados de documento e endereço no formulário."}</div>}
+            </> : <div className="field-hint">{booking.paymentType === "FULL_100" && booking.paymentStatus !== "PAGO_TOTAL" ? "Registre o pagamento integral para liberar este contrato." : "Preencha documentos, endereço e a data limite da cláusula 6.1 no formulário."}</div>}
           </section>
           <section className="card card-pad">
             <div className="card-header"><div><h2>Encerrar hospedagem</h2><p>O cancelamento tira o período da disponibilidade.</p></div></div>

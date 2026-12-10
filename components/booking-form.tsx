@@ -28,6 +28,7 @@ type BookingInitial = {
   signalPaymentDate?: string | null;
   remainingPaymentDate?: string | null;
   fullPaymentDate?: string | null;
+  cancellationDeadline?: string | null;
   status?: string;
 };
 
@@ -54,6 +55,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
   const [signalPaymentDate, setSignalPaymentDate] = useState(initial?.signalPaymentDate?.slice(0, 10) || "");
   const [remainingPaymentDate, setRemainingPaymentDate] = useState(initial?.remainingPaymentDate?.slice(0, 10) || "");
   const [fullPaymentDate, setFullPaymentDate] = useState(initial?.fullPaymentDate?.slice(0, 10) || "");
+  const [cancellationDeadline, setCancellationDeadline] = useState(initial?.cancellationDeadline?.slice(0, 10) || "");
   const days = Math.max(1, Number(totalDays) || 1);
   const total = Math.max(0, Number(totalValue) || 0);
   const endDate = useMemo(() => {
@@ -72,6 +74,11 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
       setError("Para preparar o contrato, preencha RG, CPF/CNPJ e todos os campos do endereço.");
       return;
     }
+    if (contractDetails && !cancellationDeadline) {
+      setBusy(false);
+      setError("Informe a data limite de desistência para preencher a cláusula 6.1.");
+      return;
+    }
     if (contractDetails && initial?.status === "PENDENTE_APROVACAO") {
       setBusy(false);
       setError("A solicitação precisa ser aprovada antes de gerar o contrato.");
@@ -80,7 +87,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
     const payload = {
       clientName, clientPhone, clientRG, clientCPF, clientAddress, clientCity, clientState,
       clientNeighborhood, clientNumber, startDate, totalDays: days, checkInTime, checkOutTime,
-      totalValue: total, paymentType, signalPaymentDate, remainingPaymentDate, fullPaymentDate,
+      totalValue: total, paymentType, signalPaymentDate, remainingPaymentDate, fullPaymentDate, cancellationDeadline,
     };
     const response = await fetch(initial?.id ? "/api/bookings/" + initial.id : "/api/bookings", {
       method: initial?.id ? "PATCH" : "POST",
@@ -178,6 +185,14 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
           <label className="form-field"><span className="field-label">Estado{contractDetails ? " *" : ""}</span><input className="field" required={contractDetails} value={clientState} onChange={(e) => setClientState(e.target.value)} placeholder="MT" /></label>
         </div>
         <div className="field-hint"><FileText size={12} style={{ verticalAlign: "middle", marginRight: 4 }} />A data do contrato será preenchida no momento da geração.</div>
+      </section>
+      <section className="card form-section">
+        <h2>Desistência do contrato</h2>
+        <p className="section-description">Esta data será inserida na cláusula 6.1: prazo para o locatário comunicar a desistência.</p>
+        <label className="form-field" style={{ maxWidth: 360 }}>
+          <span className="field-label">Comunicada até{contractDetails ? " *" : ""}</span>
+          <input className="field" type="date" required={contractDetails} value={cancellationDeadline} onChange={(e) => setCancellationDeadline(e.target.value)} />
+        </label>
       </section>
       <div className="form-footer">
         <Link className="button button-secondary" href={initial?.id ? "/agendamentos/" + initial.id : "/agendamentos"}><ArrowLeft size={15} /> Voltar</Link>

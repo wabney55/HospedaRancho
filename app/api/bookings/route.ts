@@ -100,6 +100,7 @@ export async function POST(request: NextRequest) {
         signalPaymentDate: input.signalPaymentDate ? parseDay(input.signalPaymentDate) : null,
         remainingPaymentDate: input.remainingPaymentDate ? parseDay(input.remainingPaymentDate) : null,
         fullPaymentDate: input.fullPaymentDate ? parseDay(input.fullPaymentDate) : null,
+        cancellationDeadline: input.cancellationDeadline ? parseDay(input.cancellationDeadline) : null,
         status: BookingStatus.CONFIRMADO,
         ...(input.paymentType === "FULL_100"
           ? {

@@ -51,6 +51,7 @@ model Booking {
   signalPaymentDate     DateTime?     @db.Date
   remainingPaymentDate  DateTime?     @db.Date
   fullPaymentDate       DateTime?     @db.Date
+  cancellationDeadline  DateTime?     @db.Date
   contractGenerated     Boolean       @default(false)
   contractGeneratedAt   DateTime?
   status                BookingStatus @default(PENDENTE_APROVACAO)

@@ -32,6 +32,9 @@ export async function GET(request: NextRequest, context: Context) {
     ) {
       return badRequest("Preencha RG, CPF/CNPJ e o endereço completo para gerar o contrato.", 422);
     }
+    if (!booking.cancellationDeadline) {
+      return badRequest("Informe a data limite para desistência do LOCATÁRIO (cláusula 6.1) antes de gerar o contrato.", 422);
+    }
     if (
       Number(booking.totalValue) <= 0 ||
       (booking.paymentType === "SIGNAL_50_50" && (!booking.signalPaymentDate || !booking.remainingPaymentDate)) ||

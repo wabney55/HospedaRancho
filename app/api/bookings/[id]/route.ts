@@ -85,6 +85,7 @@ export async function PATCH(request: NextRequest, context: Context) {
         signalPaymentDate: input.signalPaymentDate ? parseDay(input.signalPaymentDate) : null,
         remainingPaymentDate: input.remainingPaymentDate ? parseDay(input.remainingPaymentDate) : null,
         fullPaymentDate: input.fullPaymentDate ? parseDay(input.fullPaymentDate) : null,
+        cancellationDeadline: input.cancellationDeadline ? parseDay(input.cancellationDeadline) : null,
       },
     });
     return NextResponse.json({ booking: { id: booking.id } });

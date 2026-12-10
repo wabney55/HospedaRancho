@@ -100,7 +100,9 @@ export function contractLines(booking: Booking, landlord: LandlordConfiguration,
     "5.2 O lixo produzido pelos hospedes durante a hospedagem deverão ser colocados no lugar destinado para tal, onde a coleta e efetuada pela Prefeitura (localizado na delimitação do asfalto para estrada de terra no sentido Ranchos), a responsabilidade de quem hospeda.",
     "",
     "CLÁUSULA SEXTA - DA DESISTÊNCIA",
-    "6.1 Em caso de desistência da locação por parte do LOCATÁRIO, comunicada até __________, o inquilino perderá 100% (cem por cento) do SINAL depositado.",
+    "6.1 Em caso de desistência da locação por parte do LOCATÁRIO, comunicada até " +
+      (booking.cancellationDeadline ? dateLabel(booking.cancellationDeadline) : "________________") +
+      ", o inquilino perderá 100% (cem por cento) do SINAL depositado.",
     "6.2 Em caso de desistência da locação por parte do LOCADOR, sem justo motivo, será devido ao LOCATÁRIO a pena de multa no valor de 20% (vinte por cento) do valor do SINAL.",
     "",
     "CLÁUSULA SÉTIMA - DA CONSERVAÇÃO",

@@ -26,6 +26,7 @@ export const bookingSchema = z.object({
   signalPaymentDate: dateText.optional().or(z.literal("")),
   remainingPaymentDate: dateText.optional().or(z.literal("")),
   fullPaymentDate: dateText.optional().or(z.literal("")),
+  cancellationDeadline: dateText.optional().or(z.literal("")),
 });
 
 export const publicRequestSchema = z.object({
