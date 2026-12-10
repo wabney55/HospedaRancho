@@ -16,11 +16,11 @@ async function main() {
       password: hash,
       role: Role.SUPER_ADMIN,
       isActive: true,
-      ...(resetExistingPassword ? { password: hash } : {}),
     },
     update: {
       role: Role.SUPER_ADMIN,
       isActive: true,
+      ...(resetExistingPassword ? { password: hash } : {}),
     },
   });
 
@@ -40,3 +40,4 @@ main()
     await prisma.$disconnect();
     process.exit(1);
   });
+
