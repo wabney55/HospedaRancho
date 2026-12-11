@@ -92,7 +92,7 @@ export async function createPaymentReceiptPdf(
   landlord: LandlordConfiguration | null,
   signatureData: string | null,
 ) {
-  const doc = new PDFDocument({ size: "A4", margins: 0 });
+  const doc = new PDFDocument({ size: "A4", margins: { top: 0, bottom: 0, left: 0, right: 0 } });
   const chunks: Buffer[] = [];
   const result = new Promise<Buffer>((resolve, reject) => {
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
