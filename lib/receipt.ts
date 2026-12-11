@@ -9,67 +9,6 @@ import type { LandlordConfiguration } from "@/lib/contract-settings";
 
 type ReceiptPayment = Payment & { booking: Booking };
 
-const numberUnits = ["zero", "um", "dois", "três", "quatro", "cinco", "seis", "sete", "oito", "nove"];
-const numberTeens = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "dezesseis", "dezessete", "dezoito", "dezenove"];
-const numberTens = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
-const numberHundreds = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
-
-function underOneThousand(value: number): string {
-  if (value < 10) return numberUnits[value];
-  if (value < 20) return numberTeens[value - 10];
-  if (value < 100) {
-    const remainder = value % 10;
-    return numberTens[Math.floor(value / 10)] + (remainder ? " e " + numberUnits[remainder] : "");
-  }
-  if (value === 100) return "cem";
-  const remainder = value % 100;
-  return numberHundreds[Math.floor(value / 100)] + (remainder ? " e " + underOneThousand(remainder) : "");
-}
-
-function integerInWords(value: number) {
-  if (value === 0) return "zero";
-  const groupNames = [
-    { one: "mil", many: "mil" },
-    { one: "milhão", many: "milhões" },
-    { one: "bilhão", many: "bilhões" },
-    { one: "trilhão", many: "trilhões" },
-  ];
-  const groups: Array<{ amount: number; index: number }> = [];
-  let remaining = value;
-  let index = 0;
-  while (remaining > 0) {
-    const amount = remaining % 1000;
-    if (amount) groups.push({ amount, index });
-    remaining = Math.floor(remaining / 1000);
-    index += 1;
-  }
-
-  const phrases = groups.map(({ amount, index: groupIndex }) => {
-    if (groupIndex === 0) return underOneThousand(amount);
-    if (groupIndex === 1) return (amount === 1 ? "" : underOneThousand(amount) + " ") + "mil";
-    const names = groupNames[groupIndex - 1] || { one: "", many: "" };
-    return underOneThousand(amount) + " " + (amount === 1 ? names.one : names.many);
-  });
-  phrases.reverse();
-  const lastGroup = groups[0].amount;
-  if (phrases.length === 1) return phrases[0];
-  const separator = lastGroup < 100 || lastGroup % 100 === 0 ? " e " : " ";
-  return phrases.slice(0, -1).join(", ") + separator + phrases[phrases.length - 1];
-}
-
-export function amountInWords(value: number | string | { toString(): string }) {
-  const centsTotal = Math.max(0, Math.round(Number(value.toString()) * 100));
-  const whole = Math.floor(centsTotal / 100);
-  const cents = centsTotal % 100;
-  const exactMillions = whole >= 1_000_000 && whole % 1_000_000 === 0;
-  const realText = whole === 0 && cents > 0
-    ? ""
-    : integerInWords(whole) + (exactMillions ? " de " : " ") + (whole === 1 ? "real" : "reais");
-  const centText = cents ? integerInWords(cents) + (cents === 1 ? " centavo" : " centavos") : "";
-  if (!realText) return centText;
-  return realText + (centText ? " e " + centText : "");
-}
-
 function drawText(
   doc: PDFKit.PDFDocument,
   text: string,
@@ -116,8 +55,7 @@ export async function createPaymentReceiptPdf(
 
   doc.image(logo, margin, 38, { fit: [52, 52] });
   drawText(doc, "Rancho Grugel", margin + 65, 43, 250, { font: "Helvetica-Bold", size: 14, color: deepForest, lineGap: 0 });
-  drawText(doc, "Rancho Veraneio Pousada", margin + 65, 62, 250, { size: 9, color: muted, lineGap: 0 });
-  drawText(doc, "Indiavaí - Mato Grosso", margin + 65, 76, 250, { size: 9, color: muted, lineGap: 0 });
+  drawText(doc, "Indiavaí - Mato Grosso", margin + 65, 63, 250, { size: 9, color: muted, lineGap: 0 });
   drawText(doc, "RECIBO", margin + contentWidth - 180, 43, 180, { font: "Helvetica-Bold", size: 14, color: forest, align: "right", lineGap: 0 });
   drawText(doc, "Comprovante de pagamento", margin + contentWidth - 220, 63, 220, { size: 8.5, color: muted, align: "right", lineGap: 0 });
   drawText(doc, "Nº " + payment.id.slice(-8).toUpperCase(), margin + contentWidth - 220, 78, 220, { size: 8, color: muted, align: "right", lineGap: 0 });
@@ -132,12 +70,9 @@ export async function createPaymentReceiptPdf(
 
   doc.roundedRect(margin, y, contentWidth, 62, 9).fillAndStroke(pale, line);
   doc.roundedRect(margin, y, 4, 62, 2).fill(gold);
-  drawText(doc, "VALOR RECEBIDO", margin + 16, y + 12, contentWidth - 32, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
+  drawText(doc, "A QUANTIA DE", margin + 16, y + 12, contentWidth - 32, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
   drawText(doc, money(payment.amount), margin + 16, y + 27, contentWidth - 32, { font: "Helvetica-Bold", size: 18, color: deepForest, lineGap: 0 });
-  y += 72;
-  const words = "Por extenso: " + amountInWords(payment.amount) + ".";
-  y += drawText(doc, words, margin + 1, y, contentWidth - 2, { size: 9.5, color: ink, lineGap: 3 });
-  y += 19;
+  y += 86;
 
   const lodgingY = y;
   const dayLabel = payment.booking.totalDays === 1 ? "1 diária" : payment.booking.totalDays + " diárias";
@@ -174,7 +109,7 @@ export async function createPaymentReceiptPdf(
   const confirmation = "Confirmamos o recebimento do valor acima referente à hospedagem descrita neste recibo.";
   y += drawText(doc, confirmation, margin, y, contentWidth, { size: 8.5, color: muted, lineGap: 2 });
 
-  const signatureY = Math.max(575, y + 34);
+  const signatureY = Math.max(560, y + 34);
   if (signature) doc.image(signature, doc.page.width / 2 - 83, signatureY, { fit: [166, 48], align: "center", valign: "center" });
   doc.moveTo(doc.page.width / 2 - 105, signatureY + 55).lineTo(doc.page.width / 2 + 105, signatureY + 55).lineWidth(0.7).strokeColor("#9aa49b").stroke();
   drawText(doc, receiver, doc.page.width / 2 - 190, signatureY + 63, 380, { font: "Helvetica-Bold", size: 9.5, color: ink, align: "center", lineGap: 0 });
