@@ -14,7 +14,7 @@ const numberTeens = ["dez", "onze", "doze", "treze", "quatorze", "quinze", "deze
 const numberTens = ["", "", "vinte", "trinta", "quarenta", "cinquenta", "sessenta", "setenta", "oitenta", "noventa"];
 const numberHundreds = ["", "cento", "duzentos", "trezentos", "quatrocentos", "quinhentos", "seiscentos", "setecentos", "oitocentos", "novecentos"];
 
-function underOneThousand(value: number) {
+function underOneThousand(value: number): string {
   if (value < 10) return numberUnits[value];
   if (value < 20) return numberTeens[value - 10];
   if (value < 100) {
