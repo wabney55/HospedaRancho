@@ -1,11 +1,11 @@
 "use client";
 
-import { FormEvent, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Calculator, FileText } from "lucide-react";
 import { Notice } from "@/components/ui";
-import { money, percentage } from "@/lib/format";
+import { money, percentage, shortDate } from "@/lib/format";
 import { paymentMethods } from "@/lib/payment-methods";
 
 type BookingInitial = {
@@ -60,6 +60,9 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
   const [remainingPaymentDate, setRemainingPaymentDate] = useState(initial?.remainingPaymentDate?.slice(0, 10) || "");
   const [fullPaymentDate, setFullPaymentDate] = useState(initial?.fullPaymentDate?.slice(0, 10) || "");
   const [cancellationDeadline, setCancellationDeadline] = useState(initial?.cancellationDeadline?.slice(0, 10) || "");
+  const [availability, setAvailability] = useState<"idle" | "checking" | "available" | "unavailable" | "error">("idle");
+  const [availabilityReason, setAvailabilityReason] = useState<string | null>(null);
+  const [availabilityDate, setAvailabilityDate] = useState<string | null>(null);
   const days = Math.max(1, Number(totalDays) || 1);
   const total = Math.max(0, Number(totalValue) || 0);
   const signalAmount = Math.max(0, Number(signalValue) || 0);
@@ -72,8 +75,39 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
     return date.toISOString().slice(0, 10);
   }, [startDate, days]);
 
+  useEffect(() => {
+    const requestedDays = Number(totalDays);
+    if (!startDate || !Number.isInteger(requestedDays) || requestedDays < 1 || requestedDays > 90) {
+      setAvailability("idle");
+      setAvailabilityReason(null);
+      return;
+    }
+    let alive = true;
+    setAvailability("checking");
+    setAvailabilityReason(null);
+    setAvailabilityDate(null);
+    const params = new URLSearchParams({ start: startDate, days: String(requestedDays) });
+    if (initial?.id) params.set("excludeId", initial.id);
+    const timer = window.setTimeout(() => {
+      fetch("/api/bookings/availability?" + params.toString())
+        .then((response) => response.json().then((data) => ({ response, data })))
+        .then(({ response, data }) => {
+          if (!alive) return;
+          setAvailabilityReason(data.reason || null);
+          setAvailabilityDate(data.conflictDate || null);
+          setAvailability(response.ok ? (data.available ? "available" : "unavailable") : "error");
+        })
+        .catch(() => { if (alive) setAvailability("error"); });
+    }, 200);
+    return () => { alive = false; window.clearTimeout(timer); };
+  }, [startDate, totalDays, initial?.id]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (availability !== "available") {
+      setError(availability === "checking" ? "Aguarde a verificação da disponibilidade." : "Escolha um período disponível antes de salvar.");
+      return;
+    }
     setBusy(true);
     setError("");
     if (contractDetails && (!clientRG || !clientCPF || !clientAddress || !clientNeighborhood || !clientNumber || !clientCity || !clientState)) {
@@ -154,6 +188,10 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
           <label className="form-field"><span className="field-label">Horário de entrada</span><input className="field" type="time" value={checkInTime} onChange={(e) => setCheckInTime(e.target.value)} /></label>
           <label className="form-field"><span className="field-label">Horário de saída</span><input className="field" type="time" value={checkOutTime} onChange={(e) => setCheckOutTime(e.target.value)} /></label>
         </div>
+        {availability === "checking" ? <div className="availability-feedback" role="status">Verificando se o período está livre...</div> : null}
+        {availability === "available" ? <div className="availability-feedback availability-feedback-ok" role="status">Período disponível para agendamento.</div> : null}
+        {availability === "unavailable" ? <div className="availability-feedback availability-feedback-busy" role="status">{availabilityReason === "blocked-day" ? "O período inclui um dia bloqueado na configuração do Rancho." : "Já existe uma hospedagem ou solicitação neste período."}{availabilityDate ? " A data em conflito é " + shortDate(availabilityDate) + "." : ""}</div> : null}
+        {availability === "error" ? <div className="availability-feedback availability-feedback-busy" role="status">Não foi possível consultar a disponibilidade. Atualize as datas e tente novamente.</div> : null}
       </section>
       <section className="card form-section">
         <h2>Valores e pagamento</h2>
@@ -208,7 +246,7 @@ export function BookingForm({ initial }: { initial?: BookingInitial }) {
       </section>
       <div className="form-footer">
         <Link className="button button-secondary" href={initial?.id ? "/agendamentos/" + initial.id : "/agendamentos"}><ArrowLeft size={15} /> Voltar</Link>
-        <div className="form-actions"><button className="button button-primary" disabled={busy}>{busy ? "Salvando..." : initial?.id ? "Salvar alterações" : "Criar agendamento"}</button></div>
+        <div className="form-actions"><button className="button button-primary" disabled={busy || availability !== "available"}>{busy ? "Salvando..." : initial?.id ? "Salvar alterações" : "Criar agendamento"}</button></div>
       </div>
     </form>
   );

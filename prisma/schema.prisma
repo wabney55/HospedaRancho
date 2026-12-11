@@ -128,3 +128,9 @@ model ContractSettings {
   phone         String
   updatedAt     DateTime @updatedAt
 }
+
+model ReceiptSettings {
+  id            String   @id @default("default")
+  signatureData String?  @db.Text
+  updatedAt     DateTime @updatedAt
+}

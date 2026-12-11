@@ -19,8 +19,11 @@ export async function getAvailabilityIssue(start: Date, days: number, excludeId?
       startDate: { lt: end },
       endDate: { gt: start },
     },
-    select: { id: true },
+    select: { id: true, startDate: true },
   });
-  if (conflict) return { kind: "occupied" as const };
+  if (conflict) {
+    const conflictDate = new Date(Math.max(start.getTime(), conflict.startDate.getTime()));
+    return { kind: "occupied" as const, date: conflictDate };
+  }
   return null;
 }

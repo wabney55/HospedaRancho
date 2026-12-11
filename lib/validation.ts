@@ -58,6 +58,14 @@ export const cancellationSchema = z.object({
   refundedAt: dateText.optional().or(z.literal("")),
 });
 
+export const receiptSignatureSchema = z.object({
+  signatureData: z.union([
+    z.string().max(500000).regex(/^data:image\/png;base64,[A-Za-z0-9+/]+={0,2}$/),
+    z.literal(""),
+    z.null(),
+  ]),
+});
+
 export const userCreateSchema = z.object({
   username: z.string().trim().min(3).max(40).regex(/^[a-zA-Z0-9_.-]+$/),
   name: z.string().trim().min(2).max(120),
