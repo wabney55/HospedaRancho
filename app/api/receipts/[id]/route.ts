@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { apiError, badRequest } from "@/lib/http";
-import { requireManager } from "@/lib/permissions";
+import { requireUser } from "@/lib/permissions";
 import { createPaymentReceiptPdf } from "@/lib/receipt";
 import { getLandlordConfiguration } from "@/lib/contract-settings";
 import { PaymentRecordStatus } from "@prisma/client";
@@ -12,7 +12,7 @@ export const runtime = "nodejs";
 
 export async function GET(_request: Request, context: Context) {
   try {
-    await requireManager();
+    await requireUser();
     const { id } = await context.params;
     const [payment, settings, landlord] = await Promise.all([
       prisma.payment.findUnique({ where: { id }, include: { booking: true } }),

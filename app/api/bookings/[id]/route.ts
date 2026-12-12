@@ -12,7 +12,7 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function GET(_request: NextRequest, context: Context) {
   try {
-    await requireUser();
+    const user = await requireUser();
     const { id } = await context.params;
     const booking = await prisma.booking.findUniqueOrThrow({
       where: { id },
@@ -31,7 +31,9 @@ export async function GET(_request: NextRequest, context: Context) {
         cashRetained: Math.max(0, totalPaid - Number(booking.refundAmount)),
         totalPaid,
         balance: booking.status === "CANCELADO" ? 0 : Math.max(0, Number(booking.totalValue) - totalPaid),
-        payments: booking.payments.map((payment) => ({ ...payment, amount: Number(payment.amount) })),
+        payments: booking.payments
+          .filter((payment) => user.role !== "USER" || payment.status === PaymentRecordStatus.RECEBIDO)
+          .map((payment) => ({ ...payment, amount: Number(payment.amount) })),
       },
     });
   } catch (error) {

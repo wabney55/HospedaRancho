@@ -23,7 +23,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
   const pathname = usePathname();
   const links = [
     ...mainLinks,
-    ...(user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? [{ href: "/financeiro", label: "Financeiro", icon: CircleDollarSign }] : []),
+    { href: "/financeiro", label: "Financeiro", icon: CircleDollarSign },
     ...(user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? [{ href: "/usuarios", label: "Equipe", icon: Users }] : []),
     { href: "/configuracoes", label: "Configurações", icon: Settings },
   ];

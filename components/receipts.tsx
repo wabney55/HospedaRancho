@@ -72,7 +72,8 @@ function normalizeSignatureImage(file: File) {
   });
 }
 
-export function Receipts() {
+export function Receipts({ role }: { role: string }) {
+  const isManager = role === "ADMIN" || role === "SUPER_ADMIN";
   const [month, setMonth] = useState(currentMonth());
   const [search, setSearch] = useState("");
   const [receipts, setReceipts] = useState<ReceiptRow[]>([]);
@@ -105,6 +106,7 @@ export function Receipts() {
   }, [month]);
 
   useEffect(() => {
+    if (!isManager) { setSignatureLoaded(true); return; }
     let alive = true;
     fetch("/api/settings/receipt-signature")
       .then((response) => response.json())
@@ -112,7 +114,7 @@ export function Receipts() {
       .catch(() => { if (alive) setSignatureError("Não foi possível carregar a assinatura salva."); })
       .finally(() => { if (alive) setSignatureLoaded(true); });
     return () => { alive = false; };
-  }, []);
+  }, [isManager]);
 
   function pointerPosition(event: ReactPointerEvent<HTMLCanvasElement>) {
     const canvas = event.currentTarget;
@@ -191,10 +193,10 @@ export function Receipts() {
 
   return <>
     <PageHeading eyebrow="Financeiro" title="Recibos" description="Emita um recibo PDF para cada pagamento registrado, separado da tela do agendamento." action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
-    <FinanceTabs active="receipts" />
+    <FinanceTabs active="receipts" role={role} />
     {notice ? <Notice>{notice}</Notice> : null}
     {pageError ? <Notice tone="error">{pageError}</Notice> : null}
-    <section className="card card-pad receipt-signature-card">
+    {isManager ? <section className="card card-pad receipt-signature-card">
       <div className="card-header"><div><h2>Assinatura dos recibos</h2><p>Desenhe na tela ou importe uma imagem. A assinatura será salva para os próximos recibos.</p></div><FileSignature size={18} color="#78937a" /></div>
       {signatureError ? <Notice tone="error">{signatureError}</Notice> : null}
       <div className="receipt-signature-grid">
@@ -216,7 +218,7 @@ export function Receipts() {
         </div>
       </div>
       {notice ? <div className="field-hint">A assinatura salva será aplicada somente aos recibos emitidos daqui em diante.</div> : null}
-    </section>
+    </section> : null}
 
     <section className="card card-pad" style={{ marginTop: 14 }}>
       <div className="card-header"><div><h2>Pagamentos registrados</h2><p>Selecione Emitir recibo para baixar um PDF individual.</p></div></div>
