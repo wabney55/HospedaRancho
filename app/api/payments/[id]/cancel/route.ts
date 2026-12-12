@@ -28,7 +28,7 @@ export async function POST(_request: Request, context: Context) {
       await refreshBookingPaymentStatus(tx, payment.bookingId);
       return { ok: true };
     });
-    if ("error" in result) return badRequest(result.error, result.status ?? 409);
+    if ("error" in result && result.error) return badRequest(result.error, result.status ?? 409);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiError(error);

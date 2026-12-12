@@ -42,7 +42,7 @@ export async function PATCH(request: NextRequest, context: Context) {
       await refreshBookingPaymentStatus(tx, payment.bookingId);
       return { ok: true };
     });
-    if ("error" in result) return badRequest(result.error, result.status ?? 409);
+    if ("error" in result && result.error) return badRequest(result.error, result.status ?? 409);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiError(error);
@@ -68,7 +68,7 @@ export async function DELETE(_request: NextRequest, context: Context) {
       await refreshBookingPaymentStatus(tx, payment.bookingId);
       return { ok: true };
     });
-    if ("error" in result) return badRequest(result.error, result.status ?? 409);
+    if ("error" in result && result.error) return badRequest(result.error, result.status ?? 409);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiError(error);
