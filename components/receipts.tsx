@@ -12,9 +12,9 @@ import { FinanceTabs } from "@/components/finance-tabs";
 type ReceiptRow = {
   id: string;
   amount: number;
-  paidAt: string;
-  method: string;
-  note: string | null;
+  paymentCount: number;
+  paidAt: string | null;
+  methods: string[];
   booking: { id: string; clientName: string; startDate: string; endDate: string; totalDays: number };
 };
 
@@ -192,7 +192,7 @@ export function Receipts({ role }: { role: string }) {
   const filtered = receipts.filter((receipt) => receipt.booking.clientName.toLocaleLowerCase("pt-BR").includes(search.trim().toLocaleLowerCase("pt-BR")));
 
   return <>
-    <PageHeading eyebrow="Financeiro" title="Recibos" description="Emita um recibo PDF para cada pagamento registrado, separado da tela do agendamento." action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
+    <PageHeading eyebrow="Financeiro" title="Recibos" description="Emita um recibo PDF com o total recebido em cada hospedagem, somando todas as parcelas." action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
     <FinanceTabs active="receipts" role={role} />
     {notice ? <Notice>{notice}</Notice> : null}
     {pageError ? <Notice tone="error">{pageError}</Notice> : null}
@@ -221,25 +221,26 @@ export function Receipts({ role }: { role: string }) {
     </section> : null}
 
     <section className="card card-pad" style={{ marginTop: 14 }}>
-      <div className="card-header"><div><h2>Pagamentos registrados</h2><p>Selecione Emitir recibo para baixar um PDF individual.</p></div></div>
+      <div className="card-header"><div><h2>Hospedagens com pagamentos</h2><p>O recibo soma todos os pagamentos recebidos da hospedagem, inclusive parcelas de outros meses.</p></div></div>
       <div className="toolbar receipt-toolbar">
         <input className="field" aria-label="Buscar pelo nome do cliente" placeholder="Buscar pelo nome do cliente" value={search} onChange={(event) => setSearch(event.target.value)} />
         <span className="status-pill">{filtered.length} recibos</span>
       </div>
       {loading ? <LoadingBlock label="Carregando pagamentos..." /> : filtered.length ? <div className="receipt-table-wrap">
         <table className="receipt-table">
-          <thead><tr><th>Data</th><th>Cliente</th><th>Hospedagem</th><th>Valor</th><th>Recebido por</th><th></th></tr></thead>
+          <thead><tr><th>Último pagamento</th><th>Cliente</th><th>Hospedagem</th><th>Total recebido</th><th>Parcelas</th><th>Forma(s)</th><th></th></tr></thead>
           <tbody>{filtered.map((receipt) => <tr key={receipt.id}>
-            <td>{shortDate(receipt.paidAt)}</td>
-            <td><strong>{receipt.booking.clientName}</strong>{receipt.note ? <span className="receipt-note">{receipt.note}</span> : null}</td>
+            <td>{receipt.paidAt ? shortDate(receipt.paidAt) : "—"}</td>
+            <td><strong>{receipt.booking.clientName}</strong></td>
             <td><Link href={"/agendamentos/" + receipt.booking.id}>{shortDate(receipt.booking.startDate)} – {shortDate(receipt.booking.endDate)}</Link></td>
             <td><strong>{money(receipt.amount)}</strong></td>
-            <td>{paymentMethodLabel(receipt.method)}</td>
-            <td><a className="button button-secondary button-small" href={"/api/receipts/" + receipt.id}><Download size={13} /> Emitir recibo</a></td>
+            <td>{receipt.paymentCount} pagamento{receipt.paymentCount === 1 ? "" : "s"}</td>
+            <td>{receipt.methods.map(paymentMethodLabel).join(", ")}</td>
+            <td><a className="button button-secondary button-small" href={"/api/receipts/booking/" + receipt.booking.id}><Download size={13} /> Emitir recibo total</a></td>
           </tr>)}</tbody>
         </table>
-      </div> : <EmptyState title="Nenhum pagamento neste mês" detail="Os pagamentos aparecerão aqui após serem registrados nos agendamentos." />}
-      {!loading && receipts.length >= 250 ? <div className="field-hint">Exibindo os 250 pagamentos mais recentes do mês.</div> : null}
+      </div> : <EmptyState title="Nenhuma hospedagem com pagamento neste mês" detail="As hospedagens aparecerão aqui quando receberem algum pagamento no mês selecionado." />}
+      {!loading && receipts.length >= 250 ? <div className="field-hint">Exibindo as 250 hospedagens mais recentes com recebimento no mês.</div> : null}
     </section>
   </>;
 }

@@ -58,6 +58,17 @@ export function FinancePayments({ role }: { role: string }) {
     const matchesStatus = statusFilter === "TODOS" || payment.status === statusFilter;
     return matchesSearch && matchesStatus;
   }), [payments, search, statusFilter]);
+  const receiptActionIds = useMemo(() => {
+    const bookingIds = new Set<string>();
+    const paymentIds = new Set<string>();
+    for (const payment of payments) {
+      if (payment.status === "RECEBIDO" && !bookingIds.has(payment.booking.id)) {
+        bookingIds.add(payment.booking.id);
+        paymentIds.add(payment.id);
+      }
+    }
+    return paymentIds;
+  }, [payments]);
   const receivedTotal = isManager ? payments.filter((payment) => payment.status === "RECEBIDO").reduce((sum, payment) => sum + payment.amount, 0) : 0;
   const canceledTotal = isManager ? payments.filter((payment) => payment.status === "CANCELADO").reduce((sum, payment) => sum + payment.amount, 0) : 0;
 
@@ -131,7 +142,7 @@ export function FinancePayments({ role }: { role: string }) {
   }
 
   return <>
-    <PageHeading eyebrow="Financeiro" title={isManager ? "Pagamentos" : "Recebimentos"} description={isManager ? "Edite valores, cancele recebimentos ou exclua lançamentos. Os cancelamentos ficam no histórico." : "Consulte, edite ou cancele recebimentos e emita recibos individuais."} action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
+    <PageHeading eyebrow="Financeiro" title={isManager ? "Pagamentos" : "Recebimentos"} description={isManager ? "Edite valores, cancele recebimentos ou exclua lançamentos. Os cancelamentos ficam no histórico." : "Consulte, edite ou cancele recebimentos e emita recibos com o total das parcelas."} action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
     <FinanceTabs active="payments" role={role} />
     {notice ? <Notice>{notice}</Notice> : null}
     {error ? <Notice tone="error">{error}</Notice> : null}
@@ -140,7 +151,7 @@ export function FinancePayments({ role }: { role: string }) {
       <section className="card metric-card"><div className="metric-label">Pagamentos cancelados</div><div className="metric-value metric-currency">{money(canceledTotal)}</div><div className="metric-caption">Mantidos no histórico, fora do caixa</div></section>
     </div> : null}
     <section className="card card-pad finance-payment-card">
-      <div className="card-header"><div><h2>{isManager ? "Lançamentos" : "Recebimentos"}</h2><p>{isManager ? "Alterações refletem no saldo do agendamento, no painel e no caixa." : "Selecione Emitir recibo para baixar um comprovante individual."}</p></div><CalendarClock size={18} color="#78937a" /></div>
+      <div className="card-header"><div><h2>{isManager ? "Lançamentos" : "Recebimentos"}</h2><p>{isManager ? "Alterações refletem no saldo do agendamento, no painel e no caixa." : "O recibo considera todos os pagamentos recebidos na hospedagem."}</p></div><CalendarClock size={18} color="#78937a" /></div>
       <div className="toolbar finance-toolbar">
         <label className="finance-search"><Search size={15} /><input className="field" aria-label="Buscar pelo nome do cliente" placeholder="Buscar cliente" value={search} onChange={(event) => setSearch(event.target.value)} /></label>
         <select aria-label="Filtrar situação do pagamento" className="select-field" value={statusFilter} onChange={(event) => setStatusFilter(event.target.value)}><option value="TODOS">Todos os pagamentos</option><option value="RECEBIDO">Recebidos</option><option value="CANCELADO">Cancelados</option></select>
@@ -163,7 +174,7 @@ export function FinancePayments({ role }: { role: string }) {
                   <button className="button button-danger button-small" type="button" disabled={busy} onClick={() => void cancelPayment(payment)}><X size={13} /> Cancelar</button>
                 </> : null}
                 {isManager ? <button className="button button-danger button-small" type="button" disabled={busy} onClick={() => void deletePayment(payment)} aria-label={"Excluir pagamento de " + payment.booking.clientName}><Trash2 size={13} /> Excluir</button> : null}
-                {payment.status === "RECEBIDO" ? <a className="button button-secondary button-small" href={"/api/receipts/" + payment.id}>Emitir recibo</a> : null}
+                {receiptActionIds.has(payment.id) ? <a className="button button-secondary button-small" href={"/api/receipts/booking/" + payment.booking.id}>Recibo total</a> : null}
               </div></td>
             </tr>
             {editing?.id === payment.id ? <tr><td colSpan={7}>

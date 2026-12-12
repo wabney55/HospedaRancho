@@ -1,13 +1,22 @@
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
 import PDFDocument from "pdfkit";
-import type { Payment, Booking } from "@prisma/client";
+import type { Booking } from "@prisma/client";
 import { dateLabel, parseDay, todayDate } from "@/lib/dates";
 import { money } from "@/lib/format";
 import { paymentMethodLabel } from "@/lib/payment-methods";
 import type { LandlordConfiguration } from "@/lib/contract-settings";
 
-type ReceiptPayment = Payment & { booking: Booking };
+type ReceiptPaymentLine = {
+  amount: number;
+  paidAt: Date;
+  method: string;
+};
+
+type BookingReceipt = {
+  booking: Booking;
+  payments: ReceiptPaymentLine[];
+};
 
 function drawText(
   doc: PDFKit.PDFDocument,
@@ -26,8 +35,8 @@ function drawText(
   return height;
 }
 
-export async function createPaymentReceiptPdf(
-  payment: ReceiptPayment,
+export async function createBookingReceiptPdf(
+  receipt: BookingReceipt,
   landlord: LandlordConfiguration | null,
   signatureData: string | null,
 ) {
@@ -48,6 +57,8 @@ export async function createPaymentReceiptPdf(
   const pale = "#f4f6f1";
   const margin = 50;
   const contentWidth = doc.page.width - margin * 2;
+  const totalAmount = receipt.payments.reduce((sum, payment) => sum + payment.amount, 0);
+  const booking = receipt.booking;
   const logo = await readFile(join(process.cwd(), "public", "rancho-logo.png"));
   const receiver = landlord?.name || "Rancho Grugel";
   const signatureMatch = signatureData?.match(/^data:image\/png;base64,([A-Za-z0-9+/]+={0,2})$/);
@@ -58,26 +69,27 @@ export async function createPaymentReceiptPdf(
   drawText(doc, "Indiavaí - Mato Grosso", margin + 65, 63, 250, { size: 9, color: muted, lineGap: 0 });
   drawText(doc, "RECIBO", margin + contentWidth - 180, 43, 180, { font: "Helvetica-Bold", size: 14, color: forest, align: "right", lineGap: 0 });
   drawText(doc, "Comprovante de pagamento", margin + contentWidth - 220, 63, 220, { size: 8.5, color: muted, align: "right", lineGap: 0 });
-  drawText(doc, "Nº " + payment.id.slice(-8).toUpperCase(), margin + contentWidth - 220, 78, 220, { size: 8, color: muted, align: "right", lineGap: 0 });
+  drawText(doc, "Nº " + booking.id.slice(-8).toUpperCase(), margin + contentWidth - 220, 78, 220, { size: 8, color: muted, align: "right", lineGap: 0 });
   doc.moveTo(margin, 108).lineTo(margin + contentWidth, 108).lineWidth(0.8).strokeColor(line).stroke();
   doc.moveTo(margin, 108).lineTo(margin + 64, 108).lineWidth(2).strokeColor(gold).stroke();
 
   let y = 130;
   drawText(doc, "RECEBEMOS DE", margin, y, contentWidth, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
   y += 14;
-  y += drawText(doc, payment.booking.clientName, margin, y, contentWidth, { font: "Helvetica-Bold", size: 15, color: ink, lineGap: 2 });
+  y += drawText(doc, booking.clientName, margin, y, contentWidth, { font: "Helvetica-Bold", size: 15, color: ink, lineGap: 2 });
   y += 17;
 
-  doc.roundedRect(margin, y, contentWidth, 62, 9).fillAndStroke(pale, line);
-  doc.roundedRect(margin, y, 4, 62, 2).fill(gold);
+  doc.roundedRect(margin, y, contentWidth, 70, 9).fillAndStroke(pale, line);
+  doc.roundedRect(margin, y, 4, 70, 2).fill(gold);
   drawText(doc, "A QUANTIA DE", margin + 16, y + 12, contentWidth - 32, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
-  drawText(doc, money(payment.amount), margin + 16, y + 27, contentWidth - 32, { font: "Helvetica-Bold", size: 18, color: deepForest, lineGap: 0 });
-  y += 86;
+  drawText(doc, money(totalAmount), margin + 16, y + 27, contentWidth - 32, { font: "Helvetica-Bold", size: 18, color: deepForest, lineGap: 0 });
+  drawText(doc, "Total de " + receipt.payments.length + " pagamento" + (receipt.payments.length === 1 ? " recebido" : "s recebidos"), margin + 16, y + 51, contentWidth - 32, { size: 8, color: muted, lineGap: 0 });
+  y += 94;
 
   const lodgingY = y;
-  const dayLabel = payment.booking.totalDays === 1 ? "1 diária" : payment.booking.totalDays + " diárias";
-  const period = dateLabel(payment.booking.startDate, { day: "2-digit", month: "short", year: "numeric" }) +
-    " a " + dateLabel(payment.booking.endDate, { day: "2-digit", month: "short", year: "numeric" });
+  const dayLabel = booking.totalDays === 1 ? "1 diária" : booking.totalDays + " diárias";
+  const period = dateLabel(booking.startDate, { day: "2-digit", month: "short", year: "numeric" }) +
+    " a " + dateLabel(booking.endDate, { day: "2-digit", month: "short", year: "numeric" });
   doc.roundedRect(margin, lodgingY, contentWidth, 68, 8).fillAndStroke("#fffefa", line);
   drawText(doc, "REFERENTE À", margin + 14, lodgingY + 10, contentWidth - 28, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
   drawText(doc, "Hospedagem no Rancho Grugel", margin + 14, lodgingY + 25, contentWidth - 155, { font: "Helvetica-Bold", size: 10.5, color: ink, lineGap: 0 });
@@ -86,27 +98,23 @@ export async function createPaymentReceiptPdf(
   drawText(doc, dayLabel, margin + contentWidth - 119, lodgingY + 34, 105, { font: "Helvetica-Bold", size: 8.5, color: forest, align: "center", lineGap: 0 });
   y = lodgingY + 84;
 
-  const gap = 12;
-  const halfWidth = (contentWidth - gap) / 2;
-  const boxY = y;
-  for (const [x, label, value] of [
-    [margin, "DATA DO PAGAMENTO", dateLabel(payment.paidAt, { day: "2-digit", month: "long", year: "numeric" })],
-    [margin + halfWidth + gap, "FORMA DE PAGAMENTO", paymentMethodLabel(payment.method)],
-  ] as Array<[number, string, string]>) {
-    doc.roundedRect(x, boxY, halfWidth, 58, 8).fillAndStroke("#fbfcf9", line);
-    drawText(doc, label, x + 13, boxY + 11, halfWidth - 26, { font: "Helvetica-Bold", size: 7.5, color: muted, lineGap: 0 });
-    drawText(doc, value, x + 13, boxY + 27, halfWidth - 26, { font: "Helvetica-Bold", size: 9.5, color: ink, lineGap: 1 });
+  drawText(doc, "PAGAMENTOS QUE COMPÕEM O TOTAL", margin, y, contentWidth, { font: "Helvetica-Bold", size: 8, color: muted, lineGap: 0 });
+  y += 14;
+  const visiblePayments = receipt.payments.slice(0, 12);
+  for (const payment of visiblePayments) {
+    const details = dateLabel(payment.paidAt, { day: "2-digit", month: "2-digit", year: "numeric" }) + " · " + paymentMethodLabel(payment.method);
+    drawText(doc, details, margin + 2, y, contentWidth - 118, { size: 8.5, color: ink, lineGap: 0 });
+    drawText(doc, money(payment.amount), margin + contentWidth - 110, y, 110, { font: "Helvetica-Bold", size: 8.5, color: ink, align: "right", lineGap: 0 });
+    doc.moveTo(margin, y + 14).lineTo(margin + contentWidth, y + 14).lineWidth(0.4).strokeColor(line).stroke();
+    y += 18;
   }
-  y = boxY + 76;
-
-  if (payment.note?.trim()) {
-    drawText(doc, "OBSERVAÇÃO", margin, y, contentWidth, { font: "Helvetica-Bold", size: 7.5, color: muted, lineGap: 0 });
-    y += 13;
-    y += drawText(doc, payment.note.trim(), margin, y, contentWidth, { size: 9, color: ink, lineGap: 2 });
-    y += 13;
+  if (receipt.payments.length > visiblePayments.length) {
+    drawText(doc, "+ " + (receipt.payments.length - visiblePayments.length) + " pagamentos adicionais incluídos no total.", margin + 2, y, contentWidth - 4, { size: 8, color: muted, lineGap: 0 });
+    y += 14;
   }
+  y += 10;
 
-  const confirmation = "Confirmamos o recebimento do valor acima referente à hospedagem descrita neste recibo.";
+  const confirmation = "Confirmamos o recebimento do valor total acima, correspondente às parcelas listadas neste recibo.";
   y += drawText(doc, confirmation, margin, y, contentWidth, { size: 8.5, color: muted, lineGap: 2 });
 
   const signatureY = Math.max(560, y + 34);
@@ -123,3 +131,4 @@ export async function createPaymentReceiptPdf(
   doc.end();
   return result;
 }
+
