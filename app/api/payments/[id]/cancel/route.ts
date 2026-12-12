@@ -1,7 +1,7 @@
 import { NextResponse } from "next/server";
 import { PaymentRecordStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { requireManager } from "@/lib/permissions";
+import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
 import { refreshBookingPaymentStatus } from "@/lib/payment-accounting";
 
@@ -9,7 +9,7 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function POST(_request: Request, context: Context) {
   try {
-    await requireManager();
+    await requireUser();
     const { id } = await context.params;
     const result = await prisma.$transaction(async (tx) => {
       const payment = await tx.payment.findUniqueOrThrow({ where: { id }, include: { booking: true } });

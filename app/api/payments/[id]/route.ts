@@ -1,7 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { PaymentMethod, PaymentRecordStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
-import { requireManager } from "@/lib/permissions";
+import { requireManager, requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
 import { parseDay } from "@/lib/dates";
 import { paymentSchema } from "@/lib/validation";
@@ -11,7 +11,7 @@ type Context = { params: Promise<{ id: string }> };
 
 export async function PATCH(request: NextRequest, context: Context) {
   try {
-    await requireManager();
+    await requireUser();
     const { id } = await context.params;
     const parsed = paymentSchema.safeParse(await request.json());
     if (!parsed.success) return badRequest("Informe um valor positivo e os dados válidos do pagamento.");
