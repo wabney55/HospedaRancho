@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { BookingStatus, PaymentMethod, PaymentStatus, PaymentType } from "@prisma/client";
+import { BookingStatus, PaymentMethod, PaymentRecordStatus, PaymentStatus, PaymentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
@@ -29,7 +29,7 @@ export async function GET(request: NextRequest) {
     const records = await prisma.booking.findMany({
       where,
       orderBy: [{ startDate: "asc" }, { createdAt: "desc" }],
-      include: { payments: true },
+      include: { payments: { where: { status: PaymentRecordStatus.RECEBIDO } } },
     });
     const bookings = records.map((booking) => {
       const base = {
@@ -125,3 +125,4 @@ export async function POST(request: NextRequest) {
     return apiError(error);
   }
 }
+

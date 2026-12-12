@@ -33,6 +33,7 @@ export function StatusPill({ status }: { status: string }) {
     CONFIRMADO: "Confirmado",
     REJEITADO: "Rejeitado",
     CANCELADO: "Cancelado",
+    RECEBIDO: "Recebido",
     CONCLUIDO: "Concluído",
     ADMIN: "Admin",
     USER: "Operador",
@@ -52,3 +53,4 @@ export function LoadingBlock({ label = "Carregando..." }: { label?: string }) {
 export function EmptyState({ title, detail }: { title: string; detail: string }) {
   return <div className="empty-state"><span className="empty-mark">✦</span><strong>{title}</strong><p>{detail}</p></div>;
 }
+

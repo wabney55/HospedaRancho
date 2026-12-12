@@ -6,6 +6,7 @@ import { apiError, badRequest } from "@/lib/http";
 import { addDays, parseDay, paymentStatus as calculatePaymentStatus } from "@/lib/dates";
 import { getAvailabilityIssue } from "@/lib/availability";
 import { bookingSchema } from "@/lib/validation";
+import { PaymentRecordStatus } from "@prisma/client";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -17,7 +18,9 @@ export async function GET(_request: NextRequest, context: Context) {
       where: { id },
       include: { payments: { orderBy: { paidAt: "desc" } } },
     });
-    const totalPaid = booking.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
+    const totalPaid = booking.payments
+      .filter((payment) => payment.status === PaymentRecordStatus.RECEBIDO)
+      .reduce((sum, payment) => sum + Number(payment.amount), 0);
     return NextResponse.json({
       booking: {
         ...booking,
@@ -57,7 +60,7 @@ export async function PATCH(request: NextRequest, context: Context) {
     if (input.paymentType === "FULL_100" && !input.fullPaymentDate) {
       return badRequest("Informe a data do pagamento integral.");
     }
-    const paid = await prisma.payment.aggregate({ where: { bookingId: id }, _sum: { amount: true } });
+    const paid = await prisma.payment.aggregate({ where: { bookingId: id, status: PaymentRecordStatus.RECEBIDO }, _sum: { amount: true } });
     const totalPaid = Number(paid._sum.amount || 0);
     if (totalPaid > input.totalValue + 0.005) {
       return badRequest("O valor total não pode ficar abaixo dos pagamentos já registrados.", 409);
@@ -106,3 +109,4 @@ export async function DELETE(_request: NextRequest, context: Context) {
     return apiError(error);
   }
 }
+

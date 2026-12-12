@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PaymentMethod } from "@prisma/client";
+import { PaymentMethod, PaymentRecordStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
@@ -15,8 +15,9 @@ export async function POST(request: NextRequest, context: Context) {
     const parsed = paymentSchema.safeParse(await request.json());
     if (!parsed.success) return badRequest("Informe um valor positivo e a data do pagamento.");
     const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
+    if (booking.status !== "CONFIRMADO") return badRequest("Só é possível registrar pagamentos em agendamentos confirmados.", 409);
     if (Number(booking.totalValue) <= 0) return badRequest("Defina o valor total do agendamento antes de registrar um pagamento.");
-    const current = await prisma.payment.aggregate({ where: { bookingId: id }, _sum: { amount: true } });
+    const current = await prisma.payment.aggregate({ where: { bookingId: id, status: PaymentRecordStatus.RECEBIDO }, _sum: { amount: true } });
     const alreadyPaid = Number(current._sum.amount || 0);
     if (alreadyPaid + parsed.data.amount > Number(booking.totalValue) + 0.005) {
       return badRequest("Esse pagamento ultrapassa o saldo restante.", 409);
@@ -36,7 +37,7 @@ export async function POST(request: NextRequest, context: Context) {
       const totalPaid = alreadyPaid + parsed.data.amount;
       const status = paymentStatus(Number(booking.totalValue), totalPaid, Number(booking.signalValue));
       const allPayments = await tx.payment.findMany({
-        where: { bookingId: id },
+        where: { bookingId: id, status: PaymentRecordStatus.RECEBIDO },
         orderBy: [{ paidAt: "asc" }, { createdAt: "asc" }],
       });
       let cumulative = 0;
@@ -62,3 +63,4 @@ export async function POST(request: NextRequest, context: Context) {
     return apiError(error);
   }
 }
+

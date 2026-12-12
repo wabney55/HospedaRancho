@@ -4,6 +4,7 @@ import { apiError, badRequest } from "@/lib/http";
 import { requireManager } from "@/lib/permissions";
 import { createPaymentReceiptPdf } from "@/lib/receipt";
 import { getLandlordConfiguration } from "@/lib/contract-settings";
+import { PaymentRecordStatus } from "@prisma/client";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -19,6 +20,7 @@ export async function GET(_request: Request, context: Context) {
       getLandlordConfiguration(),
     ]);
     if (!payment) return badRequest("Pagamento não encontrado.", 404);
+    if (payment.status !== PaymentRecordStatus.RECEBIDO) return badRequest("Este pagamento foi cancelado e não pode gerar recibo.", 409);
     const pdf = await createPaymentReceiptPdf(payment, landlord, settings?.signatureData ?? null);
     return new NextResponse(new Uint8Array(pdf), {
       headers: {
@@ -31,3 +33,4 @@ export async function GET(_request: Request, context: Context) {
     return apiError(error);
   }
 }
+

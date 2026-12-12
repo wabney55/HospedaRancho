@@ -5,6 +5,7 @@ import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
 import { parseDay } from "@/lib/dates";
 import { cancellationSchema } from "@/lib/validation";
+import { PaymentRecordStatus } from "@prisma/client";
 
 type Context = { params: Promise<{ id: string }> };
 
@@ -19,7 +20,7 @@ export async function POST(request: NextRequest, context: Context) {
 
     const booking = await prisma.booking.findUniqueOrThrow({
       where: { id },
-      include: { payments: { select: { amount: true } } },
+      include: { payments: { where: { status: PaymentRecordStatus.RECEBIDO }, select: { amount: true } } },
     });
     const totalPaid = booking.payments.reduce((sum, payment) => sum + Number(payment.amount), 0);
     if (refundAmount > totalPaid + 0.005) {
@@ -39,3 +40,4 @@ export async function POST(request: NextRequest, context: Context) {
     return apiError(error);
   }
 }
+

@@ -5,7 +5,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { signOut } from "next-auth/react";
 import {
-  CalendarDays, ClipboardList, DoorOpen, FileText, Home,
+  CalendarDays, CircleDollarSign, ClipboardList, DoorOpen, Home,
   Settings, ShieldCheck, Users, X, Menu, Trees,
 } from "lucide-react";
 import type { CurrentUser } from "@/lib/permissions";
@@ -23,7 +23,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
   const pathname = usePathname();
   const links = [
     ...mainLinks,
-    ...(user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? [{ href: "/recibos", label: "Recibos", icon: FileText }] : []),
+    ...(user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? [{ href: "/financeiro", label: "Financeiro", icon: CircleDollarSign }] : []),
     ...(user.role === "ADMIN" || user.role === "SUPER_ADMIN" ? [{ href: "/usuarios", label: "Equipe", icon: Users }] : []),
     { href: "/configuracoes", label: "Configurações", icon: Settings },
   ];
@@ -41,7 +41,7 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
           <span className="nav-label">MENU</span>
           {links.map((item) => {
             const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(item.href + "/");
+            const active = pathname === item.href || pathname.startsWith(item.href + "/") || (item.href === "/financeiro" && pathname.startsWith("/recibos"));
             return (
               <Link key={item.href} href={item.href} onClick={() => setOpen(false)} className={"nav-link " + (active ? "active" : "")}>
                 <Icon size={18} strokeWidth={1.8} /><span>{item.label}</span>
@@ -69,3 +69,4 @@ export function AppShell({ user, children }: { user: CurrentUser; children: Reac
     </div>
   );
 }
+

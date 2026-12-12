@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { PaymentStatus } from "@prisma/client";
+import { PaymentRecordStatus, PaymentStatus } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { requireUser, isFinancialAdmin } from "@/lib/permissions";
 import { apiError } from "@/lib/http";
@@ -35,19 +35,19 @@ export async function GET(request: NextRequest) {
     if (isFinancialAdmin(user)) {
       const [payments, confirmed, refundsThisMonth, allPayments, allRefunds] = await Promise.all([
         prisma.payment.findMany({
-          where: { paidAt: { gte: range.start, lt: range.end } },
+          where: { paidAt: { gte: range.start, lt: range.end }, status: PaymentRecordStatus.RECEBIDO },
           select: { amount: true },
         }),
         prisma.booking.findMany({
           where: { status: "CONFIRMADO", paymentStatus: { not: PaymentStatus.PAGO_TOTAL } },
-          include: { payments: { select: { amount: true } } },
+          include: { payments: { where: { status: PaymentRecordStatus.RECEBIDO }, select: { amount: true } } },
           orderBy: { startDate: "asc" },
         }),
         prisma.booking.aggregate({
           where: { status: "CANCELADO", refundedAt: { gte: range.start, lt: range.end } },
           _sum: { refundAmount: true },
         }),
-        prisma.payment.aggregate({ _sum: { amount: true } }),
+        prisma.payment.aggregate({ where: { status: PaymentRecordStatus.RECEBIDO }, _sum: { amount: true } }),
         prisma.booking.aggregate({
           where: { status: "CANCELADO" },
           _sum: { refundAmount: true },
@@ -83,3 +83,4 @@ export async function GET(request: NextRequest) {
     return apiError(error);
   }
 }
+

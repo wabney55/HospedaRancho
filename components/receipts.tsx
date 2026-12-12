@@ -7,6 +7,7 @@ import { EmptyState, LoadingBlock, Notice, PageHeading } from "@/components/ui";
 import { currentMonth } from "@/lib/dates";
 import { money, shortDate } from "@/lib/format";
 import { paymentMethodLabel } from "@/lib/payment-methods";
+import { FinanceTabs } from "@/components/finance-tabs";
 
 type ReceiptRow = {
   id: string;
@@ -190,6 +191,7 @@ export function Receipts() {
 
   return <>
     <PageHeading eyebrow="Financeiro" title="Recibos" description="Emita um recibo PDF para cada pagamento registrado, separado da tela do agendamento." action={<input aria-label="Filtrar por mês" className="field" type="month" value={month} onChange={(event) => setMonth(event.target.value)} />} />
+    <FinanceTabs active="receipts" />
     {notice ? <Notice>{notice}</Notice> : null}
     {pageError ? <Notice tone="error">{pageError}</Notice> : null}
     <section className="card card-pad receipt-signature-card">
@@ -239,3 +241,4 @@ export function Receipts() {
     </section>
   </>;
 }
+

@@ -3,6 +3,7 @@ import { prisma } from "@/lib/db";
 import { monthRange } from "@/lib/dates";
 import { apiError, badRequest } from "@/lib/http";
 import { requireManager } from "@/lib/permissions";
+import { PaymentRecordStatus } from "@prisma/client";
 
 export async function GET(request: NextRequest) {
   try {
@@ -11,7 +12,7 @@ export async function GET(request: NextRequest) {
     if (month && !/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return badRequest("Informe um mês válido.");
     const range = monthRange(month || undefined);
     const payments = await prisma.payment.findMany({
-      where: { paidAt: { gte: range.start, lt: range.end } },
+      where: { paidAt: { gte: range.start, lt: range.end }, status: PaymentRecordStatus.RECEBIDO },
       include: {
         booking: {
           select: { id: true, clientName: true, startDate: true, endDate: true, totalDays: true },
@@ -34,3 +35,4 @@ export async function GET(request: NextRequest) {
     return apiError(error);
   }
 }
+

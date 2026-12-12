@@ -355,3 +355,39 @@ h1,h2,h3,strong { font-family: 'Manrope', 'DM Sans', sans-serif; }
   .client-calendar-day { border-radius: 7px; font-size: 11px; }
   .client-calendar-legend { gap: 8px; font-size: 9px; }
 }
+
+.finance-tabs { display: flex; gap: 6px; align-items: center; margin: -10px 0 19px; padding: 0 0 8px; border-bottom: 1px solid var(--line); }
+.finance-tab { display: inline-flex; align-items: center; gap: 7px; padding: 9px 13px; border-radius: 9px; color: #738077; font-size: 11px; font-weight: 700; }
+.finance-tab:hover { color: var(--forest); background: #edf2eb; }
+.finance-tab.active { color: var(--forest); background: #e8f0e9; }
+.finance-summary-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 12px; margin-bottom: 13px; }
+.finance-summary-grid .metric-card { min-height: 104px; }
+.finance-payment-card { margin-top: 0; }
+.finance-toolbar { align-items: center; }
+.finance-toolbar .finance-search { display: flex; align-items: center; gap: 8px; flex: 1; min-width: 190px; color: #8b978e; }
+.finance-search .field { min-width: 0; flex: 1; }
+.finance-actions { display: flex; flex-wrap: wrap; gap: 5px; }
+.finance-actions .button { min-height: 29px; padding: 0 8px; font-size: 10px; }
+.finance-edit-form { display: grid; grid-template-columns: repeat(4,minmax(120px,1fr)); align-items: end; gap: 10px; padding: 15px 5px; }
+.finance-edit-actions { grid-column: 1/-1; display: flex; justify-content: flex-end; gap: 7px; }
+.payment-canceled-row { background: #fbf7f5; }
+.payment-canceled-row td { color: #8b817e; }
+.booking-tabs { display: flex; gap: 6px; margin: -7px 0 17px; border-bottom: 1px solid var(--line); }
+.booking-tab { display: inline-flex; align-items: center; gap: 5px; min-height: 39px; padding: 0 14px; border: 0; border-bottom: 2px solid transparent; color: #78847b; background: transparent; font-size: 12px; font-weight: 700; }
+.booking-tab:hover { color: var(--forest); }
+.booking-tab.active { color: var(--forest); border-bottom-color: var(--forest); }
+.booking-payment-layout { display: flex; flex-direction: column; gap: 14px; }
+.booking-payment-grid { display: grid; grid-template-columns: minmax(0,1.1fr) minmax(300px,.9fr); gap: 14px; align-items: start; }
+@media (max-width: 900px) {
+  .booking-payment-grid { grid-template-columns: 1fr; }
+  .finance-edit-form { grid-template-columns: repeat(2,minmax(120px,1fr)); }
+}
+@media (max-width: 700px) {
+  .finance-summary-grid { gap: 8px; }
+  .finance-summary-grid .metric-card { min-height: 100px; }
+  .finance-toolbar .finance-search { flex-basis: 100%; }
+  .finance-toolbar .select-field { flex-basis: 100%; }
+  .finance-edit-form { grid-template-columns: 1fr; }
+  .finance-edit-actions { grid-column: auto; }
+}
+
