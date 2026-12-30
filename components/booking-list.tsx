@@ -13,7 +13,7 @@ type BookingRow = {
   refundAmount?: number; cashRetained?: number;
 };
 
-export function BookingList({ role }: { role: string }) {
+export function BookingList({ role, archiveBeforeDate }: { role: string; archiveBeforeDate: string }) {
   const [month, setMonth] = useState("");
   const [status, setStatus] = useState("");
   const [paymentStatus, setPaymentStatus] = useState("");
@@ -21,6 +21,7 @@ export function BookingList({ role }: { role: string }) {
   const [bookings, setBookings] = useState<BookingRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [showArchivedPaid, setShowArchivedPaid] = useState(false);
   const isAdmin = role !== "USER";
   useEffect(() => {
     let alive = true;
@@ -36,6 +37,14 @@ export function BookingList({ role }: { role: string }) {
       .finally(() => { if (alive) setLoading(false); });
     return () => { alive = false; };
   }, [month, status, paymentStatus, search]);
+  const archivedPaid = bookings.filter((booking) =>
+    booking.paymentStatus === "PAGO_TOTAL" &&
+    ["CONFIRMADO", "CONCLUIDO"].includes(booking.status) &&
+    String(booking.endDate).slice(0, 10) <= archiveBeforeDate,
+  );
+  const visibleBookings = showArchivedPaid
+    ? bookings
+    : bookings.filter((booking) => !archivedPaid.some((archived) => archived.id === booking.id));
   return (
     <>
       <PageHeading eyebrow="Reservas" title="Agendamentos" description="Consulte e organize as hospedagens do Rancho." action={<Link className="button button-primary" href="/agendamentos/novo"><Plus size={15} /> Novo agendamento</Link>} />
@@ -49,10 +58,12 @@ export function BookingList({ role }: { role: string }) {
           <select aria-label="Status do pagamento" className="select-field" value={paymentStatus} onChange={(e) => setPaymentStatus(e.target.value)}>
             <option value="">Todos os pagamentos</option><option value="PENDENTE">Pendente</option><option value="SINAL_PAGO">Sinal pago</option><option value="PAGO_PARCIAL">Parcial</option><option value="PAGO_TOTAL">Pago</option>
           </select>
+          {archivedPaid.length ? <button type="button" className="button button-secondary button-small" aria-expanded={showArchivedPaid} onClick={() => setShowArchivedPaid((visible) => !visible)}>{showArchivedPaid ? "Ocultar" : "Mostrar"} encerradas pagas ({archivedPaid.length})</button> : null}
         </div>
         {error ? <Notice tone="error">{error}</Notice> : null}
-        {loading ? <LoadingBlock label="Buscando agendamentos..." /> : bookings.length ? <div className="booking-cards">
-          {bookings.map((booking) => (
+        {!loading && archivedPaid.length && !showArchivedPaid ? <p className="field-hint">Hospedagens totalmente pagas e encerradas há pelo menos 2 dias ficam ocultas aqui. O histórico continua salvo e pode ser reaberto pelo botão acima.</p> : null}
+        {loading ? <LoadingBlock label="Buscando agendamentos..." /> : visibleBookings.length ? <div className="booking-cards">
+          {visibleBookings.map((booking) => (
             <article className="card booking-card" key={booking.id}>
               <div className="booking-date-chip"><strong>{new Date(booking.startDate).getUTCDate()}</strong><span>{new Intl.DateTimeFormat("pt-BR",{timeZone:"UTC",month:"short"}).format(new Date(booking.startDate)).replace(".","")}</span></div>
               <div className="booking-primary">
@@ -64,7 +75,7 @@ export function BookingList({ role }: { role: string }) {
               <div className="booking-actions"><Link aria-label={"Ver " + booking.clientName} className="button button-secondary button-small" href={"/agendamentos/" + booking.id}><ArrowUpRight size={14} /> Ver</Link></div>
             </article>
           ))}
-        </div> : <EmptyState title="Nenhum agendamento encontrado" detail="Ajuste os filtros ou crie uma nova hospedagem para começar." />}
+        </div> : archivedPaid.length ? <EmptyState title="Nenhum agendamento ativo na busca" detail="As hospedagens pagas e encerradas continuam disponíveis no histórico acima." /> : <EmptyState title="Nenhum agendamento encontrado" detail="Ajuste os filtros ou crie uma nova hospedagem para começar." />}
       </div>
     </>
   );

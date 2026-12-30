@@ -3,8 +3,8 @@ import { BookingStatus, PaymentMethod, PaymentRecordStatus, PaymentStatus, Payme
 import { prisma } from "@/lib/db";
 import { requireUser } from "@/lib/permissions";
 import { apiError, badRequest } from "@/lib/http";
-import { addDays, monthRange, parseDay } from "@/lib/dates";
-import { getAvailabilityIssue } from "@/lib/availability";
+import { addDays, monthRange, parseDay, todayDate } from "@/lib/dates";
+import { getAvailabilityIssue, lockAvailability } from "@/lib/availability";
 import { bookingSchema } from "@/lib/validation";
 
 export async function GET(request: NextRequest) {
@@ -71,17 +71,20 @@ export async function POST(request: NextRequest) {
     if (!parsed.success) return badRequest("Confira os dados obrigatórios do agendamento.");
     const input = parsed.data;
     const startDate = parseDay(input.startDate);
+    if (startDate < parseDay(todayDate())) return badRequest("Não é possível criar um agendamento com data de entrada passada.");
     const endDate = addDays(startDate, input.totalDays);
-    const issue = await getAvailabilityIssue(startDate, input.totalDays);
-    if (issue) return badRequest(issue.kind === "blocked-day" ? "O período inclui um dia da semana bloqueado." : "O período já possui uma reserva ou solicitação.", 409);
     if (input.paymentType === "SIGNAL_50_50" && (!input.signalPaymentDate || !input.remainingPaymentDate)) {
       return badRequest("Informe a data prevista do sinal e do restante.");
     }
     if (input.paymentType === "FULL_100" && !input.fullPaymentDate) {
       return badRequest("Informe a data do pagamento integral.");
     }
-    const booking = await prisma.booking.create({
-      data: {
+    const result = await prisma.$transaction(async (tx) => {
+      await lockAvailability(tx);
+      const issue = await getAvailabilityIssue(startDate, input.totalDays, undefined, tx);
+      if (issue) return { issue };
+      const booking = await tx.booking.create({
+        data: {
         clientName: input.clientName,
         clientPhone: input.clientPhone,
         clientRG: input.clientRG || null,
@@ -118,8 +121,12 @@ export async function POST(request: NextRequest) {
               },
             }
           : {}),
-      },
+        },
+      });
+      return { booking };
     });
+    if (result.issue) return badRequest(result.issue.kind === "blocked-day" ? "O período inclui um dia da semana bloqueado." : "O período já possui uma reserva ou solicitação.", 409);
+    const { booking } = result;
     return NextResponse.json({ booking: { id: booking.id } }, { status: 201 });
   } catch (error) {
     return apiError(error);

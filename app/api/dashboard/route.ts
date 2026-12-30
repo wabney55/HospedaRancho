@@ -10,7 +10,7 @@ export async function GET(request: NextRequest) {
     const user = await requireUser();
     const range = monthRange(request.nextUrl.searchParams.get("month") || undefined);
     const today = parseDay(todayDate());
-    const [monthCount, nextBooking, unpaid, pendingCount] = await Promise.all([
+    const [monthCount, nextBooking, unpaid, pastDueBookings, pendingCount] = await Promise.all([
       prisma.booking.count({ where: { startDate: { lt: range.end }, endDate: { gt: range.start }, status: { notIn: ["CANCELADO", "REJEITADO"] } } }),
       prisma.booking.findFirst({
         where: { status: "CONFIRMADO", startDate: { gte: today } },
@@ -23,12 +23,22 @@ export async function GET(request: NextRequest) {
         select: { id: true, clientName: true, startDate: true, paymentStatus: true },
         take: 8,
       }),
+      prisma.booking.findMany({
+        where: {
+          status: { in: ["CONFIRMADO", "CONCLUIDO"] },
+          paymentStatus: { not: PaymentStatus.PAGO_TOTAL },
+          endDate: { lt: today },
+        },
+        orderBy: { endDate: "asc" },
+        select: { id: true, clientName: true, startDate: true, endDate: true, paymentStatus: true },
+      }),
       prisma.booking.count({ where: { status: "PENDENTE_APROVACAO" } }),
     ]);
     const result: Record<string, unknown> = {
       monthCount,
       nextBooking,
       unpaid,
+      pastDueBookings,
       pendingCount,
     };
 
@@ -39,7 +49,7 @@ export async function GET(request: NextRequest) {
           select: { amount: true },
         }),
         prisma.booking.findMany({
-          where: { status: "CONFIRMADO", paymentStatus: { not: PaymentStatus.PAGO_TOTAL } },
+          where: { status: { in: ["CONFIRMADO", "CONCLUIDO"] }, paymentStatus: { not: PaymentStatus.PAGO_TOTAL } },
           include: { payments: { where: { status: PaymentRecordStatus.RECEBIDO }, select: { amount: true } } },
           orderBy: { startDate: "asc" },
         }),

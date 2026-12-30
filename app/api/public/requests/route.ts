@@ -2,9 +2,10 @@ import { NextRequest, NextResponse } from "next/server";
 import { BookingStatus, PaymentStatus, PaymentType } from "@prisma/client";
 import { prisma } from "@/lib/db";
 import { addDays, parseDay, todayDate } from "@/lib/dates";
-import { getAvailabilityIssue } from "@/lib/availability";
+import { getAvailabilityIssue, lockAvailability } from "@/lib/availability";
 import { publicRequestSchema } from "@/lib/validation";
 import { apiError, badRequest } from "@/lib/http";
+import { createTrackingToken } from "@/lib/public-request-tracking";
 
 export async function POST(request: NextRequest) {
   try {
@@ -14,14 +15,12 @@ export async function POST(request: NextRequest) {
     const startDate = parseDay(data.startDate);
     if (startDate < parseDay(todayDate())) return badRequest("Escolha uma data de hoje em diante.");
     const endDate = addDays(startDate, data.totalDays);
-    const issue = await getAvailabilityIssue(startDate, data.totalDays);
-    if (issue?.kind === "blocked-day") {
-      return badRequest("Há um dia da semana indisponível dentro do período escolhido.", 409);
-    }
-    if (issue) return badRequest("Esse período já está ocupado. Escolha outras datas.", 409);
-
-    const booking = await prisma.booking.create({
-      data: {
+    const result = await prisma.$transaction(async (tx) => {
+      await lockAvailability(tx);
+      const issue = await getAvailabilityIssue(startDate, data.totalDays, undefined, tx);
+      if (issue) return { issue };
+      const booking = await tx.booking.create({
+        data: {
         clientName: data.clientName,
         clientPhone: data.clientPhone,
         startDate,
@@ -34,9 +33,19 @@ export async function POST(request: NextRequest) {
         paymentStatus: PaymentStatus.PENDENTE,
         status: BookingStatus.PENDENTE_APROVACAO,
       },
-      select: { id: true, clientName: true, startDate: true, endDate: true, status: true },
+        select: { id: true, clientName: true, startDate: true, endDate: true, status: true },
+      });
+      return { booking };
     });
-    return NextResponse.json({ booking }, { status: 201 });
+    if (result.issue) {
+      return badRequest(result.issue.kind === "blocked-day"
+        ? "Há um dia da semana indisponível dentro do período escolhido."
+        : "Esse período já está ocupado. Escolha outras datas.", 409);
+    }
+    return NextResponse.json({
+      booking: result.booking,
+      trackingToken: createTrackingToken(result.booking.id),
+    }, { status: 201 });
   } catch (error) {
     return apiError(error);
   }

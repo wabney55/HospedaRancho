@@ -24,6 +24,7 @@ export function PublicRequestForm() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [success, setSuccess] = useState(false);
+  const [trackingHref, setTrackingHref] = useState("");
   const today = todayDate();
   const currentMonth = today.slice(0, 7);
   const [calendarMonth, setCalendarMonth] = useState(currentMonth);
@@ -89,10 +90,14 @@ export function PublicRequestForm() {
     const data = await response.json();
     setBusy(false);
     if (!response.ok) { setError(data.error || "Não foi possível enviar seu pedido."); setAvailability("unavailable"); return; }
+    if (data.booking?.id && data.trackingToken) {
+      const params = new URLSearchParams({ id: data.booking.id, token: data.trackingToken });
+      setTrackingHref("/acompanhar?" + params.toString());
+    }
     setSuccess(true);
   }
 
-  if (success) return <div className="card public-card"><div className="brand-icon" style={{ marginBottom: 18 }}><CalendarCheck size={21} /></div><div className="eyebrow">Pedido enviado</div><h1>Obrigado, {clientName.split(" ")[0]}.</h1><p>Recebemos seu pedido para {shortDate(startDate)} a {shortDate(endDate)}. A equipe do Rancho vai revisar as datas e entrar em contato pelo telefone informado.</p><div className="notice notice-info">Este pedido ainda não confirma a hospedagem.</div><button className="button button-secondary" onClick={() => window.location.reload()}>Fazer outro pedido</button></div>;
+  if (success) return <div className="card public-card"><div className="brand-icon" style={{ marginBottom: 18 }}><CalendarCheck size={21} /></div><div className="eyebrow">Pedido enviado</div><h1>Obrigado, {clientName.split(" ")[0]}.</h1><p>Recebemos seu pedido para {shortDate(startDate)} a {shortDate(endDate)}. A equipe do Rancho vai revisar as datas e entrar em contato pelo telefone informado.</p><div className="notice notice-info">Este pedido ainda não confirma a hospedagem.</div>{trackingHref ? <div className="notice notice-success">Guarde este link para acompanhar o status: <a href={trackingHref}>Acompanhar minha solicitação</a>.</div> : null}<button className="button button-secondary" onClick={() => window.location.reload()}>Fazer outro pedido</button></div>;
 
   return <div className="card public-card">
     <div className="public-brand"><div className="brand-icon"><Trees size={21} /></div><div><strong>Rancho Grugel</strong><span>Rancho Veraneio Pousada · Indiavaí-MT</span></div></div>

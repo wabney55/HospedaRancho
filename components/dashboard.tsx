@@ -12,6 +12,7 @@ type DashboardData = {
   pendingCount: number;
   nextBooking: null | { id: string; clientName: string; startDate: string; endDate: string };
   unpaid: Array<{ id: string; clientName: string; startDate: string; paymentStatus: string }>;
+  pastDueBookings: Array<{ id: string; clientName: string; startDate: string; endDate: string; paymentStatus: string }>;
   financial?: {
     totalReceived: number;
     totalRefunded: number;
@@ -53,6 +54,16 @@ export function Dashboard({ role }: { role: string }) {
         </div>
         <div className="dashboard-grid">
           <div className="dashboard-stack">
+            <section className="card card-pad">
+              <div className="card-header"><div><h2>Cobranças vencidas</h2><p>Hospedagens encerradas com pagamento pendente ou parcial.</p></div><Link href="/agendamentos">Ver agendamentos</Link></div>
+              {data.pastDueBookings.length ? data.pastDueBookings.map((booking) => (
+                <Link href={"/agendamentos/" + booking.id} className="list-row" key={booking.id}>
+                  <div className="list-avatar"><Clock3 size={16} /></div>
+                  <div className="list-main"><strong>{booking.clientName}</strong><span>Hospedagem encerrada em {shortDate(booking.endDate)}</span></div>
+                  <div className="list-side"><StatusPill status={booking.paymentStatus} />{isAdmin && data.financial ? <span>{money(data.financial.debtors.find((item) => item.id === booking.id)?.balance || 0)} em aberto</span> : null}</div>
+                </Link>
+              )) : <EmptyState title="Nenhuma cobrança vencida" detail="As hospedagens encerradas estão pagas ou ainda não venceram." />}
+            </section>
             <section className="card card-pad">
               <div className="card-header"><div><h2>{isAdmin ? "Pagamentos em aberto" : "Acompanhar pagamentos"}</h2><p>Hospedagens confirmadas com pagamento pendente ou parcial.</p></div><Link href="/agendamentos">Ver lista</Link></div>
               {data.unpaid.length ? data.unpaid.map((booking) => (

@@ -14,16 +14,15 @@ export async function POST(request: NextRequest, context: Context) {
     const { id } = await context.params;
     const parsed = paymentSchema.safeParse(await request.json());
     if (!parsed.success) return badRequest("Informe um valor positivo e a data do pagamento.");
-    const booking = await prisma.booking.findUniqueOrThrow({ where: { id } });
-    if (booking.status !== "CONFIRMADO") return badRequest("Só é possível registrar pagamentos em agendamentos confirmados.", 409);
-    if (Number(booking.totalValue) <= 0) return badRequest("Defina o valor total do agendamento antes de registrar um pagamento.");
-    const current = await prisma.payment.aggregate({ where: { bookingId: id, status: PaymentRecordStatus.RECEBIDO }, _sum: { amount: true } });
-    const alreadyPaid = Number(current._sum.amount || 0);
-    if (alreadyPaid + parsed.data.amount > Number(booking.totalValue) + 0.005) {
-      return badRequest("Esse pagamento ultrapassa o saldo restante.", 409);
-    }
     const paidAt = parseDay(parsed.data.paidAt);
-    await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw`SELECT "id" FROM "Booking" WHERE "id" = ${id} FOR UPDATE`;
+      const booking = await tx.booking.findUniqueOrThrow({ where: { id } });
+      if (booking.status !== "CONFIRMADO") return { error: "Só é possível registrar pagamentos em agendamentos confirmados." as const };
+      if (Number(booking.totalValue) <= 0) return { error: "Defina o valor total do agendamento antes de registrar um pagamento." as const };
+      const current = await tx.payment.aggregate({ where: { bookingId: id, status: PaymentRecordStatus.RECEBIDO }, _sum: { amount: true } });
+      const alreadyPaid = Number(current._sum.amount || 0);
+      if (alreadyPaid + parsed.data.amount > Number(booking.totalValue) + 0.005) return { error: "Esse pagamento ultrapassa o saldo restante." as const };
       await tx.payment.create({
         data: {
           bookingId: id,
@@ -57,7 +56,9 @@ export async function POST(request: NextRequest, context: Context) {
           ...(booking.paymentType === "SIGNAL_50_50" && fullDate ? { remainingPaymentDate: fullDate } : {}),
         },
       });
+      return { ok: true as const };
     });
+    if (result.error) return badRequest(result.error, 409);
     return NextResponse.json({ ok: true });
   } catch (error) {
     return apiError(error);
