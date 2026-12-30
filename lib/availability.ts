@@ -1,9 +1,22 @@
 import { prisma } from "@/lib/db";
 import { addDays } from "@/lib/dates";
+import type { Prisma } from "@prisma/client";
 
-export async function getAvailabilityIssue(start: Date, days: number, excludeId?: string) {
+type AvailabilityDb = Pick<Prisma.TransactionClient, "blockedDay" | "booking">;
+
+/** Serializes all writes that can make a date range unavailable. */
+export async function lockAvailability(tx: Prisma.TransactionClient) {
+  await tx.$queryRaw`SELECT pg_advisory_xact_lock(731904, 1)`;
+}
+
+export async function getAvailabilityIssue(
+  start: Date,
+  days: number,
+  excludeId?: string,
+  db: AvailabilityDb = prisma,
+) {
   const end = addDays(start, days);
-  const blocks = await prisma.blockedDay.findMany({ where: { isBlocked: true } });
+  const blocks = await db.blockedDay.findMany({ where: { isBlocked: true } });
   const blocked = new Set(blocks.map((item) => item.dayOfWeek));
   for (let i = 0; i < days; i++) {
     const occupiedDay = addDays(start, i);
@@ -12,7 +25,7 @@ export async function getAvailabilityIssue(start: Date, days: number, excludeId?
     }
   }
 
-  const conflict = await prisma.booking.findFirst({
+  const conflict = await db.booking.findFirst({
     where: {
       id: excludeId ? { not: excludeId } : undefined,
       status: { in: ["CONFIRMADO", "PENDENTE_APROVACAO"] },
